@@ -1,6 +1,6 @@
 import { offlineDb } from '../lib/offline/db';
 import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
-import { goalInputSchema } from '../lib/validation/schemas';
+import { categoryInputSchema, goalInputSchema } from '../lib/validation/schemas';
 import type { Category, Goal } from '../types/domain';
 import { toLocalDateString } from '../utils/dates';
 import { triggerCelebration } from './gamificationLogic';
@@ -40,7 +40,44 @@ export async function listGoalCategories(userId: string): Promise<Category[]> {
       return data as Category[];
     }
   }
-  return offlineDb.goal_categories.where('user_id').equals(userId).toArray();
+  const cached = await offlineDb.goal_categories.where('user_id').equals(userId).toArray();
+  if (cached.length === 0 && !isSupabaseConfigured) {
+    const now = new Date().toISOString();
+    const defaults: Category[] = [
+      { id: crypto.randomUUID(), user_id: userId, name: 'Career', color: '#6366f1', created_at: now },
+      { id: crypto.randomUUID(), user_id: userId, name: 'Fitness', color: '#10b981', created_at: now },
+      { id: crypto.randomUUID(), user_id: userId, name: 'Personal Growth', color: '#f43f5e', created_at: now },
+    ];
+    await offlineDb.goal_categories.bulkPut(defaults);
+    return defaults;
+  }
+  return cached.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function createGoalCategory(
+  userId: string,
+  input: { name: string; color?: string },
+): Promise<Category> {
+  const parsed = categoryInputSchema.parse(input);
+  if (!isSupabaseConfigured) {
+    const localCat: Category = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      name: parsed.name,
+      color: parsed.color,
+      created_at: new Date().toISOString(),
+    };
+    await offlineDb.goal_categories.put(localCat);
+    return localCat;
+  }
+  const { data, error } = await supabase
+    .from('goal_categories')
+    .insert({ user_id: userId, name: parsed.name, color: parsed.color })
+    .select()
+    .single();
+  if (error) throw error;
+  await offlineDb.goal_categories.put(data as Category);
+  return data as Category;
 }
 
 export async function createGoal(

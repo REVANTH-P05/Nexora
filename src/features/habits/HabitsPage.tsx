@@ -8,6 +8,7 @@ import {
 } from '../../services/habitLogic';
 import {
   createHabit,
+  createHabitCategory,
   deleteHabit,
   listHabitCategories,
   listHabitCompletions,
@@ -32,6 +33,7 @@ export function HabitsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [newCategoryName, setNewCategoryName] = useState('');
   const [scheduleType, setScheduleType] = useState<HabitScheduleType>('daily');
   const [scheduleDays, setScheduleDays] = useState<number[]>([1, 2, 3, 4, 5]);
 
@@ -97,6 +99,18 @@ export function HabitsPage() {
       setHabits((prev) => prev.filter((h) => h.id !== habitId));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete habit');
+    }
+  };
+
+  const handleAddCategory = async () => {
+    if (!user || !newCategoryName.trim() || !isOnline) return;
+    try {
+      const created = await createHabitCategory(user.id, { name: newCategoryName });
+      setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      setCategoryId(created.id);
+      setNewCategoryName('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create category');
     }
   };
 
@@ -173,6 +187,27 @@ export function HabitsPage() {
                 ))}
               </select>
             </div>
+            {isOnline && (
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-sm font-medium">Add New Category</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="New habit category..."
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCategory}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div>

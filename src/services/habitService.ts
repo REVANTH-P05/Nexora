@@ -1,7 +1,7 @@
 import { offlineDb } from '../lib/offline/db';
 import { enqueueSyncOperation } from '../lib/offline/syncCoordinator';
 import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
-import { habitInputSchema } from '../lib/validation/schemas';
+import { categoryInputSchema, habitInputSchema } from '../lib/validation/schemas';
 import type { Category, Habit, HabitCompletion } from '../types/domain';
 import { toLocalDateString } from '../utils/dates';
 import { triggerCelebration } from './gamificationLogic';
@@ -56,7 +56,44 @@ export async function listHabitCategories(userId: string): Promise<Category[]> {
       return data as Category[];
     }
   }
-  return offlineDb.habit_categories.where('user_id').equals(userId).toArray();
+  const cached = await offlineDb.habit_categories.where('user_id').equals(userId).toArray();
+  if (cached.length === 0 && !isSupabaseConfigured) {
+    const now = new Date().toISOString();
+    const defaults: Category[] = [
+      { id: crypto.randomUUID(), user_id: userId, name: 'Health', color: '#10b981', created_at: now },
+      { id: crypto.randomUUID(), user_id: userId, name: 'Mindfulness', color: '#0ea5e9', created_at: now },
+      { id: crypto.randomUUID(), user_id: userId, name: 'Learning', color: '#6366f1', created_at: now },
+    ];
+    await offlineDb.habit_categories.bulkPut(defaults);
+    return defaults;
+  }
+  return cached.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function createHabitCategory(
+  userId: string,
+  input: { name: string; color?: string },
+): Promise<Category> {
+  const parsed = categoryInputSchema.parse(input);
+  if (!isSupabaseConfigured) {
+    const localCat: Category = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      name: parsed.name,
+      color: parsed.color,
+      created_at: new Date().toISOString(),
+    };
+    await offlineDb.habit_categories.put(localCat);
+    return localCat;
+  }
+  const { data, error } = await supabase
+    .from('habit_categories')
+    .insert({ user_id: userId, name: parsed.name, color: parsed.color })
+    .select()
+    .single();
+  if (error) throw error;
+  await offlineDb.habit_categories.put(data as Category);
+  return data as Category;
 }
 
 export async function createHabit(

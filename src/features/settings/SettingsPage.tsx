@@ -16,11 +16,11 @@ import type {
 } from '../../types/domain';
 
 const COLOR_THEMES: Array<{ id: ColorTheme; label: string; swatch: string }> = [
-  { id: 'indigo', label: 'Indigo', swatch: '#4f46e5' },
-  { id: 'emerald', label: 'Emerald', swatch: '#059669' },
-  { id: 'rose', label: 'Rose', swatch: '#e11d48' },
-  { id: 'amber', label: 'Amber', swatch: '#d97706' },
-  { id: 'sky', label: 'Sky', swatch: '#0284c7' },
+  { id: 'indigo', label: 'Indigo (Default)', swatch: '#4f46e5' },
+  { id: 'emerald', label: 'Emerald Green', swatch: '#059669' },
+  { id: 'rose', label: 'Rose Red', swatch: '#e11d48' },
+  { id: 'amber', label: 'Amber Gold', swatch: '#d97706' },
+  { id: 'sky', label: 'Sky Blue', swatch: '#0284c7' },
 ];
 
 const DASHBOARD_SECTION_LABELS: Array<{ key: keyof DashboardSectionPreferences; label: string }> = [
@@ -58,6 +58,9 @@ export function SettingsPage() {
     },
     updated_at: '',
   };
+
+  const activeTheme =
+    COLOR_THEMES.find((t) => t.id === currentSettings.color_theme) ?? COLOR_THEMES[0];
 
   const handleSettingUpdate = async (patch: Record<string, unknown>) => {
     if (!isOnline) return;
@@ -177,102 +180,96 @@ export function SettingsPage() {
       </div>
 
       {errorMsg && (
-        <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+        <div className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
           {errorMsg}
         </div>
       )}
       {statusMsg && (
-        <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+        <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
           {statusMsg}
         </div>
       )}
 
-      {/* Appearance */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="flex items-center gap-2 font-semibold">
+      {/* Appearance with clean Option Dropdowns */}
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
           <Palette className="h-4 w-4 text-indigo-600" />
           Appearance &amp; Reading Preferences
         </h2>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase text-slate-500">
+            <label htmlFor="theme-mode-select" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
               Theme Mode
             </label>
-            <div className="flex gap-2">
-              {(['light', 'dark', 'system'] as ThemeMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  disabled={!isOnline}
-                  onClick={() => void handleSettingUpdate({ theme_mode: mode })}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${
-                    currentSettings.theme_mode === mode
-                      ? 'bg-indigo-600 text-white'
-                      : 'border border-slate-300 dark:border-slate-700'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
+            <select
+              id="theme-mode-select"
+              disabled={!isOnline}
+              value={currentSettings.theme_mode}
+              onChange={(e) => void handleSettingUpdate({ theme_mode: e.target.value as ThemeMode })}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800"
+            >
+              <option value="system">System Default</option>
+              <option value="light">Light Mode</option>
+              <option value="dark">Dark Mode</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="color-theme-select" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Color Theme
+            </label>
+            <div className="flex items-center gap-2">
+              <span
+                className="h-4 w-4 shrink-0 rounded-full ring-2 ring-slate-200 dark:ring-slate-700"
+                style={{ backgroundColor: activeTheme.swatch }}
+              />
+              <select
+                id="color-theme-select"
+                disabled={!isOnline}
+                value={currentSettings.color_theme}
+                onChange={(e) =>
+                  void handleSettingUpdate({ color_theme: e.target.value as ColorTheme })
+                }
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800"
+              >
+                {COLOR_THEMES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase text-slate-500">
+            <label htmlFor="font-size-select" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
               Font Size
             </label>
-            <div className="flex gap-2">
-              {(['sm', 'md', 'lg'] as FontSize[]).map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  disabled={!isOnline}
-                  onClick={() => void handleSettingUpdate({ font_size: size })}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase ${
-                    currentSettings.font_size === size
-                      ? 'bg-indigo-600 text-white'
-                      : 'border border-slate-300 dark:border-slate-700'
-                  }`}
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase text-slate-500">
-            Color Theme
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {COLOR_THEMES.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                disabled={!isOnline}
-                onClick={() => void handleSettingUpdate({ color_theme: t.id })}
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
-                  currentSettings.color_theme === t.id
-                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50'
-                    : 'border-slate-300 dark:border-slate-700'
-                }`}
-              >
-                <span className="h-3 w-3 rounded-full" style={{ backgroundColor: t.swatch }} />
-                {t.label}
-              </button>
-            ))}
+            <select
+              id="font-size-select"
+              disabled={!isOnline}
+              value={currentSettings.font_size}
+              onChange={(e) => void handleSettingUpdate({ font_size: e.target.value as FontSize })}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800"
+            >
+              <option value="sm">Small (14px)</option>
+              <option value="md">Medium (16px)</option>
+              <option value="lg">Large (18px)</option>
+            </select>
           </div>
         </div>
       </section>
 
       {/* Dashboard Personalization */}
-      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="font-semibold">Dashboard Sections</h2>
-        <div className="grid gap-2 sm:grid-cols-2">
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="text-base font-semibold">Dashboard Sections</h2>
+        <div className="grid gap-2.5 sm:grid-cols-2">
           {DASHBOARD_SECTION_LABELS.map(({ key, label }) => (
-            <label key={key} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60">
+            <label
+              key={key}
+              className="flex cursor-pointer items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm font-medium dark:bg-slate-800/60"
+            >
               <span>{label}</span>
               <input
                 type="checkbox"
@@ -287,8 +284,8 @@ export function SettingsPage() {
       </section>
 
       {/* Account Security */}
-      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="flex items-center gap-2 font-semibold">
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
           <Shield className="h-4 w-4 text-indigo-600" />
           Account Security
         </h2>
@@ -300,12 +297,12 @@ export function SettingsPage() {
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             placeholder="New password (min 6 chars)"
-            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+            className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
           />
           <button
             type="submit"
             disabled={!isOnline}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
           >
             Update Password
           </button>
@@ -313,8 +310,8 @@ export function SettingsPage() {
       </section>
 
       {/* Data Export & Recovery */}
-      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="font-semibold">Data Export &amp; Recovery</h2>
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="text-base font-semibold">Data Export &amp; Recovery</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Exports include only your authenticated account data. Dates are local YYYY-MM-DD; timestamps are ISO-8601 UTC.
         </p>
@@ -323,7 +320,7 @@ export function SettingsPage() {
             type="button"
             disabled={!isOnline}
             onClick={() => void handleExportJson()}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             <Download className="h-4 w-4" />
             Export Full JSON
@@ -332,12 +329,12 @@ export function SettingsPage() {
             type="button"
             disabled={!isOnline}
             onClick={() => void handleExportTasksCsv()}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             <Download className="h-4 w-4" />
             Export Tasks CSV
           </button>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
             <Upload className="h-4 w-4" />
             Restore JSON Backup
             <input
@@ -352,8 +349,8 @@ export function SettingsPage() {
       </section>
 
       {/* Account Deletion */}
-      <section className="space-y-3 rounded-2xl border border-rose-200 bg-rose-50/50 p-5 dark:border-rose-900 dark:bg-rose-950/20">
-        <h2 className="flex items-center gap-2 font-semibold text-rose-700 dark:text-rose-400">
+      <section className="space-y-3 rounded-2xl border border-rose-200 bg-rose-50/50 p-6 dark:border-rose-900 dark:bg-rose-950/20">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-rose-700 dark:text-rose-400">
           <AlertTriangle className="h-4 w-4" />
           Delete Account
         </h2>
@@ -367,13 +364,13 @@ export function SettingsPage() {
             value={deleteConfirm}
             onChange={(e) => setDeleteConfirm(e.target.value)}
             placeholder="Type DELETE"
-            className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm dark:border-rose-800 dark:bg-slate-900"
+            className="rounded-xl border border-rose-300 bg-white px-3 py-2 text-sm dark:border-rose-800 dark:bg-slate-900"
           />
           <button
             type="button"
             disabled={!isOnline || deleteConfirm !== 'DELETE'}
             onClick={() => void handleDeleteAccount()}
-            className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" />
             Permanently Delete Account

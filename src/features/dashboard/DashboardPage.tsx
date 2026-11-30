@@ -1,4 +1,13 @@
-import { Calendar, CheckCircle2, Flame, Plus, Target } from 'lucide-react';
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Flame,
+  ListChecks,
+  Plus,
+  Sparkles,
+  Target,
+} from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -98,27 +107,57 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">
-          {getTimeGreeting()}, {profile?.username ?? 'there'}
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Here is your personal productivity overview for {formatReadableDate(today)}.
-        </p>
+      {/* Hero Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-indigo-800 p-6 text-white shadow-sm">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-200">
+              {formatReadableDate(today)}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
+              {getTimeGreeting()}, {profile?.username ?? 'there'}
+            </h1>
+            <p className="mt-1 text-sm text-indigo-100">
+              Stay focused on today&apos;s priorities, habits, and long-term goals.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 rounded-2xl bg-white/15 px-4 py-2.5 backdrop-blur-sm">
+            <Sparkles className="h-5 w-5 text-amber-300" />
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-indigo-100">Total XP</p>
+              <p className="text-lg font-extrabold">{profile?.xp_total ?? 0}</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       {sections.todayOverview && (
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard label="Today's Tasks" value={todayTasks.length} accent="indigo" />
-          <StatCard label="Completed Tasks" value={completedTasks.length} accent="emerald" />
-          <StatCard label="Pending Tasks" value={pendingTasks.length} accent="amber" />
+          <StatCard
+            label="Today's Tasks"
+            value={todayTasks.length}
+            icon={<ListChecks className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />}
+            accent="indigo"
+          />
+          <StatCard
+            label="Completed Tasks"
+            value={completedTasks.length}
+            icon={<CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />}
+            accent="emerald"
+          />
+          <StatCard
+            label="Pending Tasks"
+            value={pendingTasks.length}
+            icon={<Clock className="h-5 w-5 text-amber-600 dark:text-amber-400" />}
+            accent="amber"
+          />
         </div>
       )}
 
       {sections.quickAdd && (
         <form
           onSubmit={handleQuickAdd}
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+          className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
         >
           <input
             type="text"
@@ -126,27 +165,27 @@ export function DashboardPage() {
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
             placeholder="Quick add a task..."
-            className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+            className="min-w-[200px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
           />
           <input
             type="date"
             value={quickDueDate}
             onChange={(e) => setQuickDueDate(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
           >
             <Plus className="h-4 w-4" />
-            Add
+            Add Task
           </button>
         </form>
       )}
 
       {sections.dailyProgress && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 flex items-center justify-between">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2.5 flex items-center justify-between">
             <h2 className="font-semibold">Daily Progress</h2>
             <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
               {dailyProgressPct}% ({dailyDoneItems}/{dailyTotalItems})
@@ -154,7 +193,7 @@ export function DashboardPage() {
           </div>
           <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
-              className="h-full rounded-full bg-indigo-600 transition-all"
+              className="h-full rounded-full bg-indigo-600 transition-all duration-300"
               style={{ width: `${dailyProgressPct}%` }}
             />
           </div>
@@ -163,7 +202,7 @@ export function DashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {sections.upcomingDeadlines && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-semibold">
                 <Calendar className="h-4 w-4 text-indigo-600" />
@@ -182,7 +221,7 @@ export function DashboardPage() {
                 {upcomingDeadlines.map((t) => (
                   <li
                     key={t.id}
-                    className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60"
+                    className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm dark:bg-slate-800/60"
                   >
                     <span className="truncate font-medium">{t.title}</span>
                     <span
@@ -202,7 +241,7 @@ export function DashboardPage() {
         )}
 
         {sections.habitOverview && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-semibold">
                 <Flame className="h-4 w-4 text-amber-500" />
@@ -223,7 +262,7 @@ export function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => void handleQuickHabitToggle(h.id)}
-                        className="flex w-full items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-left text-sm hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800"
+                        className="flex w-full items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-left text-sm transition hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800"
                       >
                         <span className={done ? 'text-slate-400 line-through' : 'font-medium'}>
                           {h.title}
@@ -242,7 +281,7 @@ export function DashboardPage() {
       </div>
 
       {sections.goalProgress && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-semibold">
               <Target className="h-4 w-4 text-emerald-600" />
@@ -257,14 +296,14 @@ export function DashboardPage() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {activeGoals.map((g) => (
-                <div key={g.id} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                <div key={g.id} className="rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/60">
                   <div className="mb-1.5 flex items-center justify-between text-sm">
                     <span className="truncate font-medium">{g.title}</span>
                     <span className="font-semibold">{g.progress_percent}%</span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                     <div
-                      className="h-full rounded-full bg-emerald-600"
+                      className="h-full rounded-full bg-emerald-600 transition-all"
                       style={{ width: `${g.progress_percent}%` }}
                     />
                   </div>
@@ -281,10 +320,12 @@ export function DashboardPage() {
 function StatCard({
   label,
   value,
+  icon,
   accent,
 }: {
   label: string;
   value: number;
+  icon: React.ReactNode;
   accent: 'indigo' | 'emerald' | 'amber';
 }) {
   const colors = {
@@ -293,9 +334,14 @@ function StatCard({
     amber: 'text-amber-600 dark:text-amber-400',
   };
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
-      <p className={`mt-1 text-3xl font-bold ${colors[accent]}`}>{value}</p>
+    <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div>
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+        <p className={`mt-1 text-3xl font-bold ${colors[accent]}`}>{value}</p>
+      </div>
+      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-50 dark:bg-slate-800">
+        {icon}
+      </div>
     </div>
   );
 }
