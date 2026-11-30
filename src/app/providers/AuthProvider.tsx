@@ -1,6 +1,6 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { clearUserOfflineCache } from '../../lib/offline/db';
+import { clearUserOfflineCache, offlineDb } from '../../lib/offline/db';
 import { flushSyncQueue, getPendingSyncCount } from '../../lib/offline/syncCoordinator';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
 import {
@@ -153,6 +153,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [settings]);
 
   useEffect(() => {
+    if (!isSupabaseConfigured && typeof localStorage !== 'undefined') {
+      if (!localStorage.getItem('smartlife_cats_reset_v1')) {
+        void Promise.all([
+          offlineDb.task_categories.clear(),
+          offlineDb.habit_categories.clear(),
+          offlineDb.goal_categories.clear(),
+        ]).then(() => {
+          localStorage.setItem('smartlife_cats_reset_v1', '1');
+        });
+      }
+      return;
+    }
     if (!isSupabaseConfigured) {
       return;
     }

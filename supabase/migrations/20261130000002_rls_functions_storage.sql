@@ -76,24 +76,6 @@ BEGIN
   VALUES (NEW.id)
   ON CONFLICT (user_id) DO NOTHING;
 
-  INSERT INTO public.task_categories (user_id, name, color) VALUES
-    (NEW.id, 'Work', '#6366f1'),
-    (NEW.id, 'Personal', '#10b981'),
-    (NEW.id, 'Errands', '#f59e0b')
-  ON CONFLICT (user_id, name) DO NOTHING;
-
-  INSERT INTO public.habit_categories (user_id, name, color) VALUES
-    (NEW.id, 'Health', '#10b981'),
-    (NEW.id, 'Mindfulness', '#0ea5e9'),
-    (NEW.id, 'Learning', '#6366f1')
-  ON CONFLICT (user_id, name) DO NOTHING;
-
-  INSERT INTO public.goal_categories (user_id, name, color) VALUES
-    (NEW.id, 'Career', '#6366f1'),
-    (NEW.id, 'Fitness', '#10b981'),
-    (NEW.id, 'Personal Growth', '#f43f5e')
-  ON CONFLICT (user_id, name) DO NOTHING;
-
   RETURN NEW;
 END;
 $$;
