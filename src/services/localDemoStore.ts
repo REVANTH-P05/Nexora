@@ -23,6 +23,16 @@ export function setLocalSessionActive(active: boolean): void {
   }
 }
 
+export function clearLocalDemoStore(): void {
+  if (typeof localStorage === 'undefined') return;
+  localStorage.removeItem(STORAGE_KEY_SESSION);
+  localStorage.removeItem(STORAGE_KEY_PROFILE);
+  localStorage.removeItem(STORAGE_KEY_SETTINGS);
+  localStorage.removeItem(STORAGE_KEY_BADGES);
+  localStorage.removeItem(STORAGE_KEY_LOGS);
+  localStorage.removeItem(STORAGE_KEY_XP_EVENTS);
+}
+
 export function getLocalProfile(): Profile {
   if (typeof localStorage !== 'undefined') {
     const raw = localStorage.getItem(STORAGE_KEY_PROFILE);

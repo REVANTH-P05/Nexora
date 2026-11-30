@@ -33,7 +33,7 @@ const DASHBOARD_SECTION_LABELS: Array<{ key: keyof DashboardSectionPreferences; 
 ];
 
 export function SettingsPage() {
-  const { user, profile, settings, refreshSettings, isOnline } = useAuth();
+  const { user, profile, settings, refreshSettings, isOnline, signOut } = useAuth();
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -165,6 +165,7 @@ export function SettingsPage() {
     setErrorMsg(null);
     try {
       await deleteUserAccount(user.id, profile?.avatar_path ?? null);
+      await signOut();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not delete account');
     }

@@ -3,6 +3,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
 import { profileUpdateSchema, validateAvatarFile } from '../lib/validation/schemas';
 import type { ActivityLog, Profile, UserBadge, UserSettings } from '../types/domain';
 import {
+  clearLocalDemoStore,
   getLocalActivityLogs,
   getLocalBadges,
   getLocalProfile,
@@ -237,11 +238,20 @@ export async function importUserDataBackup(
 }
 
 export async function deleteUserAccount(userId: string, avatarPath: string | null): Promise<void> {
+  if (!isSupabaseConfigured) {
+    await clearUserOfflineCache(userId);
+    clearLocalDemoStore();
+    return;
+  }
   if (avatarPath) {
     await supabase.storage.from('avatars').remove([avatarPath]);
   }
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;
   await clearUserOfflineCache(userId);
-  await supabase.auth.signOut();
+  try {
+    await supabase.auth.signOut({ scope: 'local' });
+  } catch {
+    // Session already invalidated after user deletion
+  }
 }
