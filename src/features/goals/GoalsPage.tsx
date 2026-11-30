@@ -1,13 +1,16 @@
-import { Calendar, CheckCircle2, History, Plus, Target, Trash2 } from 'lucide-react';
+import { Calendar, CheckCircle2, History, Pencil, Plus, Tags, Target, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { CategoryManagerModal } from '../../components/ui/CategoryManagerModal';
 import {
   createGoal,
   createGoalCategory,
   deleteGoal,
+  deleteGoalCategory,
   listGoalCategories,
   listGoals,
   updateGoal,
+  updateGoalCategory,
 } from '../../services/goalService';
 import type { Category, Goal, GoalStatus } from '../../types/domain';
 import { daysBetween, formatReadableDate, toLocalDateString } from '../../utils/dates';
@@ -24,6 +27,8 @@ export function GoalsPage() {
   const [categoryFilter, setCategoryFilter] = useState('All');
 
   const [formOpen, setFormOpen] = useState(false);
+  const [catManagerOpen, setCatManagerOpen] = useState(false);
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<GoalStatus>('Not Started');
@@ -50,28 +55,53 @@ export function GoalsPage() {
     void loadData();
   }, [loadData]);
 
-  const handleCreate = async (e: FormEvent) => {
+  const openCreateForm = () => {
+    setEditingGoal(null);
+    setTitle('');
+    setDescription('');
+    setStatus('Not Started');
+    setProgress(0);
+    setTargetDate('');
+    setCategoryId('');
+    setFormOpen(true);
+  };
+
+  const openEditForm = (goal: Goal) => {
+    setEditingGoal(goal);
+    setTitle(goal.title);
+    setDescription(goal.description);
+    setStatus(goal.status);
+    setProgress(goal.progress_percent);
+    setTargetDate(goal.target_date ?? '');
+    setCategoryId(goal.category_id ?? '');
+    setFormOpen(true);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setError(null);
     try {
-      const res = await createGoal(user.id, {
+      const payload = {
         title,
         description,
         status,
         progress_percent: progress,
         target_date: targetDate || null,
         category_id: categoryId || null,
-      });
-      setGoals((prev) => [res.goal, ...prev]);
-      setTitle('');
-      setDescription('');
-      setProgress(0);
-      setTargetDate('');
+      };
+      if (editingGoal) {
+        const res = await updateGoal(user.id, editingGoal, payload);
+        setGoals((prev) => prev.map((g) => (g.id === res.goal.id ? res.goal : g)));
+      } else {
+        const res = await createGoal(user.id, payload);
+        setGoals((prev) => [res.goal, ...prev]);
+      }
       setFormOpen(false);
+      setEditingGoal(null);
       await refreshProfile();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create goal');
+      setError(err instanceof Error ? err.message : 'Could not save goal');
     }
   };
 
@@ -136,15 +166,26 @@ export function GoalsPage() {
             Track long-term goals by category, countdowns, and completed goal history.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setFormOpen((v) => !v)}
-          disabled={!isOnline}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50"
-        >
-          <Plus className="h-4 w-4" />
-          New Goal
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCatManagerOpen(true)}
+            disabled={!isOnline}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 disabled:opacity-50"
+          >
+            <Tags className="h-4 w-4" />
+            Manage Categories
+          </button>
+          <button
+            type="button"
+            onClick={openCreateForm}
+            disabled={!isOnline}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            New Goal
+          </button>
+        </div>
       </div>
 
       {/* Tabs + Category Filter */}
@@ -199,10 +240,10 @@ export function GoalsPage() {
 
       {formOpen && (
         <form
-          onSubmit={handleCreate}
+          onSubmit={handleSubmit}
           className="space-y-4 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm dark:border-indigo-900 dark:bg-slate-900"
         >
-          <h2 className="text-lg font-semibold">Create Goal</h2>
+          <h2 className="text-lg font-semibold">{editingGoal ? 'Edit Goal' : 'Create Goal'}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="mb-1 block text-sm font-medium">Goal Title</label>
@@ -274,7 +315,7 @@ export function GoalsPage() {
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-sm font-medium">Initial Progress ({progress}%)</label>
+              <label className="mb-1 block text-sm font-medium">Progress ({progress}%)</label>
               <input
                 type="range"
                 min={0}
@@ -309,7 +350,7 @@ export function GoalsPage() {
               type="submit"
               className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
             >
-              Create Goal
+              {editingGoal ? 'Save Changes' : 'Create Goal'}
             </button>
           </div>
         </form>
@@ -359,14 +400,24 @@ export function GoalsPage() {
                     </div>
 
                     {isOnline && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDelete(goal.id)}
-                        aria-label="Delete goal"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditForm(goal)}
+                          aria-label="Edit goal"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(goal.id)}
+                          aria-label="Delete goal"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
 
@@ -442,6 +493,30 @@ export function GoalsPage() {
             );
           })}
         </div>
+      )}
+
+      {catManagerOpen && user && (
+        <CategoryManagerModal
+          title="Manage Goal Categories"
+          categories={categories}
+          onCreate={async (input) => {
+            const created = await createGoalCategory(user.id, input);
+            setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+          }}
+          onUpdate={async (id, input) => {
+            const updated = await updateGoalCategory(user.id, id, input);
+            setCategories((prev) =>
+              prev.map((c) => (c.id === id ? updated : c)).sort((a, b) => a.name.localeCompare(b.name)),
+            );
+          }}
+          onDelete={async (id) => {
+            await deleteGoalCategory(user.id, id);
+            setCategories((prev) => prev.filter((c) => c.id !== id));
+            setGoals((prev) => prev.map((g) => (g.category_id === id ? { ...g, category_id: null } : g)));
+            if (categoryFilter === id) setCategoryFilter('All');
+          }}
+          onClose={() => setCatManagerOpen(false)}
+        />
       )}
     </div>
   );

@@ -96,6 +96,100 @@ export async function createHabitCategory(
   return data as Category;
 }
 
+export async function updateHabitCategory(
+  userId: string,
+  categoryId: string,
+  input: { name: string; color?: string },
+): Promise<Category> {
+  const parsed = categoryInputSchema.parse(input);
+  if (!isSupabaseConfigured) {
+    const existing = await offlineDb.habit_categories.get(categoryId);
+    const updated: Category = {
+      id: categoryId,
+      user_id: userId,
+      name: parsed.name,
+      color: parsed.color,
+      created_at: existing?.created_at ?? new Date().toISOString(),
+    };
+    await offlineDb.habit_categories.put(updated);
+    return updated;
+  }
+  const { data, error } = await supabase
+    .from('habit_categories')
+    .update({ name: parsed.name, color: parsed.color })
+    .eq('id', categoryId)
+    .eq('user_id', userId)
+    .select()
+    .single();
+  if (error) throw error;
+  await offlineDb.habit_categories.put(data as Category);
+  return data as Category;
+}
+
+export async function deleteHabitCategory(userId: string, categoryId: string): Promise<void> {
+  if (isSupabaseConfigured) {
+    const { error } = await supabase
+      .from('habit_categories')
+      .delete()
+      .eq('id', categoryId)
+      .eq('user_id', userId);
+    if (error) throw error;
+  }
+  await offlineDb.habit_categories.delete(categoryId);
+  await offlineDb.habits
+    .where('user_id')
+    .equals(userId)
+    .filter((h) => h.category_id === categoryId)
+    .modify({ category_id: null });
+}
+
+export async function updateHabit(
+  userId: string,
+  existing: Habit,
+  patch: Partial<{
+    title: string;
+    category_id: string | null;
+    schedule_type: Habit['schedule_type'];
+    schedule_days: number[];
+  }>,
+): Promise<Habit> {
+  const parsed = habitInputSchema.parse({
+    title: patch.title ?? existing.title,
+    category_id: patch.category_id !== undefined ? patch.category_id : existing.category_id,
+    schedule_type: patch.schedule_type ?? existing.schedule_type,
+    schedule_days: patch.schedule_days ?? existing.schedule_days,
+  });
+
+  if (!isSupabaseConfigured) {
+    const updated: Habit = {
+      ...existing,
+      title: parsed.title,
+      category_id: parsed.category_id ?? null,
+      schedule_type: parsed.schedule_type,
+      schedule_days: parsed.schedule_days,
+      updated_at: new Date().toISOString(),
+    };
+    await offlineDb.habits.put(updated);
+    return updated;
+  }
+
+  const { data, error } = await supabase
+    .from('habits')
+    .update({
+      title: parsed.title,
+      category_id: parsed.category_id ?? null,
+      schedule_type: parsed.schedule_type,
+      schedule_days: parsed.schedule_days,
+    })
+    .eq('id', existing.id)
+    .eq('user_id', userId)
+    .select()
+    .single();
+  if (error) throw error;
+  await offlineDb.habits.put(data as Habit);
+  return data as Habit;
+}
+
 export async function createHabit(
   userId: string,
   input: {

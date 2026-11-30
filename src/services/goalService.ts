@@ -80,6 +80,53 @@ export async function createGoalCategory(
   return data as Category;
 }
 
+export async function updateGoalCategory(
+  userId: string,
+  categoryId: string,
+  input: { name: string; color?: string },
+): Promise<Category> {
+  const parsed = categoryInputSchema.parse(input);
+  if (!isSupabaseConfigured) {
+    const existing = await offlineDb.goal_categories.get(categoryId);
+    const updated: Category = {
+      id: categoryId,
+      user_id: userId,
+      name: parsed.name,
+      color: parsed.color,
+      created_at: existing?.created_at ?? new Date().toISOString(),
+    };
+    await offlineDb.goal_categories.put(updated);
+    return updated;
+  }
+  const { data, error } = await supabase
+    .from('goal_categories')
+    .update({ name: parsed.name, color: parsed.color })
+    .eq('id', categoryId)
+    .eq('user_id', userId)
+    .select()
+    .single();
+  if (error) throw error;
+  await offlineDb.goal_categories.put(data as Category);
+  return data as Category;
+}
+
+export async function deleteGoalCategory(userId: string, categoryId: string): Promise<void> {
+  if (isSupabaseConfigured) {
+    const { error } = await supabase
+      .from('goal_categories')
+      .delete()
+      .eq('id', categoryId)
+      .eq('user_id', userId);
+    if (error) throw error;
+  }
+  await offlineDb.goal_categories.delete(categoryId);
+  await offlineDb.goals
+    .where('user_id')
+    .equals(userId)
+    .filter((g) => g.category_id === categoryId)
+    .modify({ category_id: null });
+}
+
 export async function createGoal(
   userId: string,
   input: {

@@ -1,6 +1,7 @@
-import { CheckCircle2, Circle, Flame, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Circle, Flame, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { CategoryManagerModal } from '../../components/ui/CategoryManagerModal';
 import {
   calculateHabitConsistencyRate,
   calculateHabitStreaks,
@@ -10,10 +11,13 @@ import {
   createHabit,
   createHabitCategory,
   deleteHabit,
+  deleteHabitCategory,
   listHabitCategories,
   listHabitCompletions,
   listHabits,
   toggleHabitCompletion,
+  updateHabit,
+  updateHabitCategory,
 } from '../../services/habitService';
 import type { Category, Habit, HabitCompletion, HabitScheduleType } from '../../types/domain';
 import { toLocalDateString } from '../../utils/dates';
@@ -31,6 +35,8 @@ export function HabitsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [catManagerOpen, setCatManagerOpen] = useState(false);
+  const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -60,22 +66,46 @@ export function HabitsPage() {
     void loadData();
   }, [loadData]);
 
-  const handleCreate = async (e: FormEvent) => {
+  const openCreateForm = () => {
+    setEditingHabit(null);
+    setTitle('');
+    setCategoryId('');
+    setScheduleType('daily');
+    setScheduleDays([1, 2, 3, 4, 5]);
+    setFormOpen(true);
+  };
+
+  const openEditForm = (habit: Habit) => {
+    setEditingHabit(habit);
+    setTitle(habit.title);
+    setCategoryId(habit.category_id ?? '');
+    setScheduleType(habit.schedule_type);
+    setScheduleDays(habit.schedule_days);
+    setFormOpen(true);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setError(null);
     try {
-      const created = await createHabit(user.id, {
+      const payload = {
         title,
         category_id: categoryId || null,
         schedule_type: scheduleType,
         schedule_days: scheduleType === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : scheduleDays,
-      });
-      setHabits((prev) => [...prev, created]);
-      setTitle('');
+      };
+      if (editingHabit) {
+        const updated = await updateHabit(user.id, editingHabit, payload);
+        setHabits((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
+      } else {
+        const created = await createHabit(user.id, payload);
+        setHabits((prev) => [...prev, created]);
+      }
       setFormOpen(false);
+      setEditingHabit(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create habit');
+      setError(err instanceof Error ? err.message : 'Could not save habit');
     }
   };
 
@@ -136,29 +166,40 @@ export function HabitsPage() {
             Build daily consistency and track streaks (offline check-offs supported).
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setFormOpen((v) => !v)}
-          disabled={!isOnline}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          <Plus className="h-4 w-4" />
-          New Habit
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCatManagerOpen(true)}
+            disabled={!isOnline}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 disabled:opacity-50"
+          >
+            <Tags className="h-4 w-4" />
+            Manage Categories
+          </button>
+          <button
+            type="button"
+            onClick={openCreateForm}
+            disabled={!isOnline}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            New Habit
+          </button>
+        </div>
       </div>
 
       {error && (
-        <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+        <div className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
           {error}
         </div>
       )}
 
       {formOpen && (
         <form
-          onSubmit={handleCreate}
+          onSubmit={handleSubmit}
           className="space-y-4 rounded-2xl border border-indigo-200 bg-white p-5 dark:border-indigo-900 dark:bg-slate-900"
         >
-          <h2 className="text-lg font-semibold">Create Habit</h2>
+          <h2 className="text-lg font-semibold">{editingHabit ? 'Edit Habit' : 'Create Habit'}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm font-medium">Habit Name</label>
@@ -169,7 +210,7 @@ export function HabitsPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., Read 20 pages"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
               />
             </div>
             <div>
@@ -177,7 +218,7 @@ export function HabitsPage() {
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
               >
                 <option value="">Uncategorized</option>
                 {categories.map((c) => (
@@ -196,12 +237,12 @@ export function HabitsPage() {
                     value={newCategoryName}
                     onChange={(e) => setNewCategoryName(e.target.value)}
                     placeholder="New habit category..."
-                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                    className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
                   />
                   <button
                     type="button"
                     onClick={handleAddCategory}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
                   >
                     Add
                   </button>
@@ -216,7 +257,7 @@ export function HabitsPage() {
               <button
                 type="button"
                 onClick={() => setScheduleType('daily')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
                   scheduleType === 'daily'
                     ? 'bg-indigo-600 text-white'
                     : 'border border-slate-300 dark:border-slate-700'
@@ -227,7 +268,7 @@ export function HabitsPage() {
               <button
                 type="button"
                 onClick={() => setScheduleType('weekly_days')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
                   scheduleType === 'weekly_days'
                     ? 'bg-indigo-600 text-white'
                     : 'border border-slate-300 dark:border-slate-700'
@@ -261,15 +302,15 @@ export function HabitsPage() {
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700"
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
             >
-              Create Habit
+              {editingHabit ? 'Save Changes' : 'Create Habit'}
             </button>
           </div>
         </form>
@@ -302,7 +343,7 @@ export function HabitsPage() {
             return (
               <div
                 key={habit.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -345,14 +386,24 @@ export function HabitsPage() {
                     </div>
 
                     {isOnline && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDelete(habit.id)}
-                        aria-label="Delete habit"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditForm(habit)}
+                          aria-label="Edit habit"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(habit.id)}
+                          aria-label="Delete habit"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
 
@@ -386,6 +437,29 @@ export function HabitsPage() {
             );
           })}
         </div>
+      )}
+
+      {catManagerOpen && user && (
+        <CategoryManagerModal
+          title="Manage Habit Categories"
+          categories={categories}
+          onCreate={async (input) => {
+            const created = await createHabitCategory(user.id, input);
+            setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+          }}
+          onUpdate={async (id, input) => {
+            const updated = await updateHabitCategory(user.id, id, input);
+            setCategories((prev) =>
+              prev.map((c) => (c.id === id ? updated : c)).sort((a, b) => a.name.localeCompare(b.name)),
+            );
+          }}
+          onDelete={async (id) => {
+            await deleteHabitCategory(user.id, id);
+            setCategories((prev) => prev.filter((c) => c.id !== id));
+            setHabits((prev) => prev.map((h) => (h.category_id === id ? { ...h, category_id: null } : h)));
+          }}
+          onClose={() => setCatManagerOpen(false)}
+        />
       )}
     </div>
   );

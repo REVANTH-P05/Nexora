@@ -1,14 +1,17 @@
-import { Calendar, CheckCircle2, Circle, Clock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Calendar, CheckCircle2, Circle, Clock, Pencil, Plus, Search, Tags, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { CategoryManagerModal } from '../../components/ui/CategoryManagerModal';
 import {
   createTask,
   createTaskCategory,
   deleteTask,
+  deleteTaskCategory,
   listTaskCategories,
   listTasks,
   updateTask,
+  updateTaskCategory,
 } from '../../services/taskService';
 import type { Category, Task, TaskStatus } from '../../types/domain';
 import { formatReadableDate } from '../../utils/dates';
@@ -30,6 +33,7 @@ export function TasksPage() {
   const [sortBy, setSortBy] = useState<SortField>('due_date');
 
   const [formOpen, setFormOpen] = useState(searchParams.get('new') === '1');
+  const [catManagerOpen, setCatManagerOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   const [title, setTitle] = useState('');
@@ -187,14 +191,25 @@ export function TasksPage() {
             Create, organize, and track your tasks online or offline.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreateForm}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-        >
-          <Plus className="h-4 w-4" />
-          New Task
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCatManagerOpen(true)}
+            disabled={!isOnline}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 disabled:opacity-50"
+          >
+            <Tags className="h-4 w-4" />
+            Manage Categories
+          </button>
+          <button
+            type="button"
+            onClick={openCreateForm}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" />
+            New Task
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -461,6 +476,30 @@ export function TasksPage() {
             );
           })}
         </div>
+      )}
+
+      {catManagerOpen && user && (
+        <CategoryManagerModal
+          title="Manage Task Categories"
+          categories={categories}
+          onCreate={async (input) => {
+            const created = await createTaskCategory(user.id, input);
+            setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+          }}
+          onUpdate={async (id, input) => {
+            const updated = await updateTaskCategory(user.id, id, input);
+            setCategories((prev) =>
+              prev.map((c) => (c.id === id ? updated : c)).sort((a, b) => a.name.localeCompare(b.name)),
+            );
+          }}
+          onDelete={async (id) => {
+            await deleteTaskCategory(user.id, id);
+            setCategories((prev) => prev.filter((c) => c.id !== id));
+            setTasks((prev) => prev.map((t) => (t.category_id === id ? { ...t, category_id: null } : t)));
+            if (categoryFilter === id) setCategoryFilter('All');
+          }}
+          onClose={() => setCatManagerOpen(false)}
+        />
       )}
     </div>
   );
