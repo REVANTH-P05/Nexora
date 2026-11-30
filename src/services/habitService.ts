@@ -1,0 +1,166 @@
+import { offlineDb } from '../lib/offline/db';
+import { enqueueSyncOperation } from '../lib/offline/syncCoordinator';
+import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
+import { habitInputSchema } from '../lib/validation/schemas';
+import type { Category, Habit, HabitCompletion } from '../types/domain';
+import { toLocalDateString } from '../utils/dates';
+import { triggerCelebration } from './gamificationLogic';
+
+function isOnline(): boolean {
+  return isSupabaseConfigured && (typeof navigator === 'undefined' ? true : navigator.onLine);
+}
+
+export async function listHabits(userId: string): Promise<Habit[]> {
+  if (isOnline()) {
+    const { data, error } = await supabase
+      .from('habits')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true });
+    if (!error && data) {
+      await offlineDb.habits.where('user_id').equals(userId).delete();
+      await offlineDb.habits.bulkPut(data as Habit[]);
+      return data as Habit[];
+    }
+  }
+  return offlineDb.habits.where('user_id').equals(userId).toArray();
+}
+
+export async function listHabitCompletions(userId: string): Promise<HabitCompletion[]> {
+  if (isOnline()) {
+    const { data, error } = await supabase
+      .from('habit_completions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('completion_date', { ascending: false });
+    if (!error && data) {
+      await offlineDb.habit_completions.where('user_id').equals(userId).delete();
+      await offlineDb.habit_completions.bulkPut(data as HabitCompletion[]);
+      return data as HabitCompletion[];
+    }
+  }
+  return offlineDb.habit_completions.where('user_id').equals(userId).toArray();
+}
+
+export async function listHabitCategories(userId: string): Promise<Category[]> {
+  if (isOnline()) {
+    const { data, error } = await supabase
+      .from('habit_categories')
+      .select('*')
+      .eq('user_id', userId)
+      .order('name');
+    if (!error && data) {
+      await offlineDb.habit_categories.where('user_id').equals(userId).delete();
+      await offlineDb.habit_categories.bulkPut(data as Category[]);
+      return data as Category[];
+    }
+  }
+  return offlineDb.habit_categories.where('user_id').equals(userId).toArray();
+}
+
+export async function createHabit(
+  userId: string,
+  input: {
+    title: string;
+    category_id?: string | null;
+    schedule_type?: Habit['schedule_type'];
+    schedule_days?: number[];
+  },
+): Promise<Habit> {
+  const parsed = habitInputSchema.parse({
+    title: input.title,
+    category_id: input.category_id ?? null,
+    schedule_type: input.schedule_type ?? 'daily',
+    schedule_days: input.schedule_days ?? [0, 1, 2, 3, 4, 5, 6],
+  });
+
+  const { data, error } = await supabase
+    .from('habits')
+    .insert({
+      user_id: userId,
+      title: parsed.title,
+      category_id: parsed.category_id ?? null,
+      schedule_type: parsed.schedule_type,
+      schedule_days: parsed.schedule_days,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  await offlineDb.habits.put(data as Habit);
+  return data as Habit;
+}
+
+export async function deleteHabit(userId: string, habitId: string): Promise<void> {
+  const { error } = await supabase.from('habits').delete().eq('id', habitId).eq('user_id', userId);
+  if (error) throw error;
+  await offlineDb.habits.delete(habitId);
+  await offlineDb.habit_completions.where('habit_id').equals(habitId).delete();
+}
+
+export async function toggleHabitCompletion(
+  userId: string,
+  habitId: string,
+  completionDate: string = toLocalDateString(),
+): Promise<{ completed: boolean; offlineQueued: boolean; newlyUnlockedBadges: string[] }> {
+  const existing = await offlineDb.habit_completions
+    .where('[habit_id+completion_date]')
+    .equals([habitId, completionDate])
+    .first();
+
+  if (existing) {
+    await offlineDb.habit_completions.delete(existing.id);
+    if (isOnline()) {
+      const { error } = await supabase
+        .from('habit_completions')
+        .delete()
+        .eq('habit_id', habitId)
+        .eq('completion_date', completionDate)
+        .eq('user_id', userId);
+      if (!error) return { completed: false, offlineQueued: false, newlyUnlockedBadges: [] };
+    }
+    await enqueueSyncOperation({
+      user_id: userId,
+      operation: 'habit_uncomplete',
+      entity_id: habitId,
+      payload: { habit_id: habitId, completion_date: completionDate },
+    });
+    return { completed: false, offlineQueued: true, newlyUnlockedBadges: [] };
+  }
+
+  const newRecord: HabitCompletion = {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    habit_id: habitId,
+    completion_date: completionDate,
+    created_at: new Date().toISOString(),
+  };
+
+  await offlineDb.habit_completions.put(newRecord);
+
+  if (isOnline()) {
+    const { data, error } = await supabase
+      .from('habit_completions')
+      .upsert(newRecord, { onConflict: 'habit_id,completion_date' })
+      .select()
+      .single();
+    if (!error && data) {
+      await offlineDb.habit_completions.put(data as HabitCompletion);
+      const { data: rpc } = await supabase.rpc('award_xp_and_check_badges', {
+        p_event_type: 'habit_completed',
+        p_entity_id: habitId,
+        p_event_date: completionDate,
+      });
+      const newlyUnlockedBadges = (rpc?.newly_unlocked_badges as string[]) ?? [];
+      if (newlyUnlockedBadges.length > 0) triggerCelebration();
+      return { completed: true, offlineQueued: false, newlyUnlockedBadges };
+    }
+  }
+
+  await enqueueSyncOperation({
+    user_id: userId,
+    operation: 'habit_complete',
+    entity_id: habitId,
+    payload: newRecord as unknown as Record<string, unknown>,
+  });
+  return { completed: true, offlineQueued: true, newlyUnlockedBadges: [] };
+}

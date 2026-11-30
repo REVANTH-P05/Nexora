@@ -1,0 +1,364 @@
+import { Calendar, CheckCircle2, Plus, Target, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useAuth } from '../../app/providers/AuthProvider';
+import {
+  createGoal,
+  deleteGoal,
+  listGoalCategories,
+  listGoals,
+  updateGoal,
+} from '../../services/goalService';
+import type { Category, Goal, GoalStatus } from '../../types/domain';
+import { daysBetween, formatReadableDate, toLocalDateString } from '../../utils/dates';
+
+export function GoalsPage() {
+  const { user, isOnline, refreshProfile } = useAuth();
+  const today = toLocalDateString();
+
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [status, setStatus] = useState<GoalStatus>('Not Started');
+  const [progress, setProgress] = useState(0);
+  const [targetDate, setTargetDate] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+
+  const loadData = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const [g, c] = await Promise.all([listGoals(user.id), listGoalCategories(user.id)]);
+      setGoals(g);
+      setCategories(c);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load goals');
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const handleCreate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setError(null);
+    try {
+      const res = await createGoal(user.id, {
+        title,
+        description,
+        status,
+        progress_percent: progress,
+        target_date: targetDate || null,
+        category_id: categoryId || null,
+      });
+      setGoals((prev) => [res.goal, ...prev]);
+      setTitle('');
+      setDescription('');
+      setProgress(0);
+      setTargetDate('');
+      setFormOpen(false);
+      await refreshProfile();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create goal');
+    }
+  };
+
+  const handleProgressChange = async (goal: Goal, nextProgress: number) => {
+    if (!user || !isOnline) return;
+    const nextStatus: GoalStatus =
+      nextProgress === 100 ? 'Completed' : nextProgress > 0 ? 'In Progress' : 'Not Started';
+    try {
+      const res = await updateGoal(user.id, goal, {
+        progress_percent: nextProgress,
+        status: nextStatus,
+      });
+      setGoals((prev) => prev.map((g) => (g.id === res.goal.id ? res.goal : g)));
+      await refreshProfile();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update goal');
+    }
+  };
+
+  const handleDelete = async (goalId: string) => {
+    if (!user || !isOnline) return;
+    try {
+      await deleteGoal(user.id, goalId);
+      setGoals((prev) => prev.filter((g) => g.id !== goalId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete goal');
+    }
+  };
+
+  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  const displayedGoals = useMemo(
+    () =>
+      goals.filter((g) =>
+        showHistory ? g.status === 'Completed' : g.status !== 'Completed',
+      ),
+    [goals, showHistory],
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Goals</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Track long-term goals, countdowns, and completed goal history.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowHistory((v) => !v)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700"
+          >
+            {showHistory ? 'Active Goals' : 'Goal History'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFormOpen((v) => !v)}
+            disabled={!isOnline}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            New Goal
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {formOpen && (
+        <form
+          onSubmit={handleCreate}
+          className="space-y-4 rounded-2xl border border-indigo-200 bg-white p-5 dark:border-indigo-900 dark:bg-slate-900"
+        >
+          <h2 className="text-lg font-semibold">Create Goal</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-sm font-medium">Goal Title</label>
+              <input
+                type="text"
+                required
+                maxLength={160}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., Run a half marathon"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium">Category</label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              >
+                <option value="">Uncategorized</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium">Target Date</label>
+              <input
+                type="date"
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium">Status</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as GoalStatus)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              >
+                <option value="Not Started">Not Started</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium">Initial Progress ({progress}%)</label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={progress}
+                onChange={(e) => setProgress(Number(e.target.value))}
+                className="w-full"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-sm font-medium">Description</label>
+              <textarea
+                rows={3}
+                maxLength={2000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Why this goal matters..."
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              Create Goal
+            </button>
+          </div>
+        </form>
+      )}
+
+      {loading ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+          Loading goals...
+        </div>
+      ) : displayedGoals.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900">
+          <Target className="mx-auto mb-2 h-8 w-8 text-slate-400" />
+          <p className="font-medium">
+            {showHistory ? 'No completed goals yet.' : 'No active goals yet.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {displayedGoals.map((goal) => {
+            const cat = goal.category_id ? categoryMap.get(goal.category_id) : undefined;
+            const remainingDays = goal.target_date ? daysBetween(today, goal.target_date) : null;
+
+            return (
+              <div
+                key={goal.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-semibold">{goal.title}</h3>
+                        {cat && (
+                          <span
+                            className="rounded-full px-2 py-0.5 text-[10px] font-medium text-white"
+                            style={{ backgroundColor: cat.color }}
+                          >
+                            {cat.name}
+                          </span>
+                        )}
+                      </div>
+                      {goal.description && (
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                          {goal.description}
+                        </p>
+                      )}
+                    </div>
+
+                    {isOnline && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(goal.id)}
+                        aria-label="Delete goal"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-medium">
+                      <span>{goal.status}</span>
+                      <span>{goal.progress_percent}%</span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-indigo-600 transition-all"
+                        style={{ width: `${goal.progress_percent}%` }}
+                      />
+                    </div>
+                    {isOnline && goal.status !== 'Completed' && (
+                      <div className="flex items-center justify-between pt-1">
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={goal.progress_percent}
+                          onChange={(e) => void handleProgressChange(goal, Number(e.target.value))}
+                          aria-label={`Update progress for ${goal.title}`}
+                          className="w-3/4"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleProgressChange(goal, 100)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Complete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {goal.target_date && (
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5" />
+                      Target: {formatReadableDate(goal.target_date)}
+                    </span>
+                    {goal.status !== 'Completed' && remainingDays !== null && (
+                      <span
+                        className={`font-semibold ${
+                          remainingDays < 0
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-indigo-600 dark:text-indigo-400'
+                        }`}
+                      >
+                        {remainingDays < 0
+                          ? `${Math.abs(remainingDays)} days overdue`
+                          : remainingDays === 0
+                            ? 'Due today'
+                            : `${remainingDays} days left`}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
