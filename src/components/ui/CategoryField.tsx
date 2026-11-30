@@ -35,23 +35,25 @@ export function CategoryField({
   return (
     <div className="space-y-2 sm:col-span-2">
       <label className="block text-sm font-medium">Category</label>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <select
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-label="Category"
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-        >
-          <option value="">None</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+      <div className={categories.length > 0 ? 'grid gap-2 sm:grid-cols-2' : 'flex gap-2'}>
+        {categories.length > 0 && (
+          <select
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            aria-label="Category"
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+          >
+            <option value="">No category</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         {!disabled && (
-          <div className="flex gap-2">
+          <div className="flex flex-1 gap-2">
             <input
               type="text"
               maxLength={40}
@@ -63,7 +65,7 @@ export function CategoryField({
                   void handleAdd();
                 }
               }}
-              placeholder="New category name..."
+              placeholder="Add category..."
               className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
             />
             <button
