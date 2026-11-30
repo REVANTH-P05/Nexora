@@ -111,13 +111,9 @@ export function TasksPage() {
   };
 
   const handleCycleStatus = async (task: Task) => {
-    if (!user) return;
+    if (!user || task.status === 'Completed') return;
     const nextStatus: TaskStatus =
-      task.status === 'Not Started'
-        ? 'In Progress'
-        : task.status === 'In Progress'
-          ? 'Completed'
-          : 'Not Started';
+      task.status === 'Not Started' ? 'In Progress' : 'Completed';
     try {
       const res = await updateTask(user.id, task.id, task, { status: nextStatus });
       setTasks((prev) => prev.map((t) => (t.id === res.task.id ? res.task : t)));
@@ -254,11 +250,16 @@ export function TasksPage() {
               <label className="mb-1 block text-sm font-medium">Status</label>
               <select
                 value={status}
+                disabled={editingTask?.status === 'Completed'}
                 onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800"
               >
-                <option value="Not Started">Not Started</option>
-                <option value="In Progress">In Progress</option>
+                {editingTask?.status !== 'Completed' && (
+                  <>
+                    <option value="Not Started">Not Started</option>
+                    <option value="In Progress">In Progress</option>
+                  </>
+                )}
                 <option value="Completed">Completed</option>
               </select>
             </div>
@@ -332,9 +333,14 @@ export function TasksPage() {
               <div className="flex min-w-0 flex-1 items-start gap-3">
                 <button
                   type="button"
+                  disabled={task.status === 'Completed'}
                   onClick={() => void handleCycleStatus(task)}
-                  title="Cycle task status"
-                  className="mt-0.5 text-indigo-600 dark:text-indigo-400"
+                  title={
+                    task.status === 'Completed'
+                      ? 'Completed tasks cannot be reopened'
+                      : 'Cycle task status'
+                  }
+                  className="mt-0.5 text-indigo-600 disabled:cursor-default dark:text-indigo-400"
                 >
                   {task.status === 'Completed' ? (
                     <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />

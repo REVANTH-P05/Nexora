@@ -203,6 +203,9 @@ export async function updateTask(
   });
 
   const now = new Date().toISOString();
+  if (existing.status === 'Completed' && merged.status !== 'Completed') {
+    throw new Error('Completed tasks cannot be reopened.');
+  }
   const becameCompleted = existing.status !== 'Completed' && merged.status === 'Completed';
   const completedAt =
     merged.status === 'Completed' ? (existing.completed_at ?? now) : null;
