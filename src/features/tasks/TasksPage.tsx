@@ -2,17 +2,26 @@ import { Calendar, CheckCircle2, Circle, Clock, Pencil, Plus, Search, Trash2 } f
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { createTask, deleteTask, listTasks, updateTask } from '../../services/taskService';
-import type { Task, TaskStatus } from '../../types/domain';
+import { CategoryField } from '../../components/ui/CategoryField';
+import {
+  createTask,
+  createTaskCategory,
+  deleteTask,
+  listTaskCategories,
+  listTasks,
+  updateTask,
+} from '../../services/taskService';
+import type { Category, Task, TaskStatus } from '../../types/domain';
 import { formatReadableDate } from '../../utils/dates';
 
 type SortField = 'due_date' | 'created_at' | 'title';
 
 export function TasksPage() {
-  const { user, refreshPendingSync, refreshProfile } = useAuth();
+  const { user, refreshPendingSync, refreshProfile, isOnline } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,12 +36,15 @@ export function TasksPage() {
   const [notes, setNotes] = useState('');
   const [status, setStatus] = useState<TaskStatus>('Not Started');
   const [dueDate, setDueDate] = useState('');
+  const [categoryId, setCategoryId] = useState('');
 
   const loadData = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     try {
-      setTasks(await listTasks(user.id));
+      const [t, c] = await Promise.all([listTasks(user.id), listTaskCategories(user.id)]);
+      setTasks(t);
+      setCategories(c);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load tasks');
     } finally {
@@ -57,6 +69,7 @@ export function TasksPage() {
     setNotes('');
     setStatus('Not Started');
     setDueDate('');
+    setCategoryId('');
     setFormOpen(true);
   };
 
@@ -66,6 +79,7 @@ export function TasksPage() {
     setNotes(task.notes);
     setStatus(task.status);
     setDueDate(task.due_date ?? '');
+    setCategoryId(task.category_id ?? '');
     setFormOpen(true);
   };
 
@@ -79,6 +93,7 @@ export function TasksPage() {
         notes,
         status,
         due_date: dueDate || null,
+        category_id: categoryId || null,
       };
       if (editingTask) {
         const res = await updateTask(user.id, editingTask.id, editingTask, payload);
@@ -122,6 +137,15 @@ export function TasksPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete task');
     }
+  };
+
+  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  const handleAddCategory = async (name: string) => {
+    if (!user) return;
+    const created = await createTaskCategory(user.id, { name });
+    setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+    setCategoryId(created.id);
   };
 
   const filteredTasks = useMemo(() => {
@@ -247,6 +271,13 @@ export function TasksPage() {
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
               />
             </div>
+            <CategoryField
+              categories={categories}
+              value={categoryId}
+              onChange={setCategoryId}
+              onAddCategory={handleAddCategory}
+              disabled={!isOnline}
+            />
             <div className="sm:col-span-2">
               <label className="mb-1 block text-sm font-medium">Notes</label>
               <textarea
@@ -291,8 +322,10 @@ export function TasksPage() {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {filteredTasks.map((task) => (
-            <div
+          {filteredTasks.map((task) => {
+            const cat = task.category_id ? categoryMap.get(task.category_id) : undefined;
+            return (
+              <div
               key={task.id}
               className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-indigo-200 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-800"
             >
@@ -331,6 +364,11 @@ export function TasksPage() {
                     >
                       {task.status}
                     </span>
+                    {cat && (
+                      <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                        {cat.name}
+                      </span>
+                    )}
                   </div>
                   {task.notes && (
                     <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
@@ -364,7 +402,8 @@ export function TasksPage() {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

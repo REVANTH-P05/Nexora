@@ -43,16 +43,6 @@ export async function listTaskCategories(userId: string): Promise<Category[]> {
     }
   }
   const cached = await offlineDb.task_categories.where('user_id').equals(userId).toArray();
-  if (cached.length === 0 && !isSupabaseConfigured) {
-    const now = new Date().toISOString();
-    const defaults: Category[] = [
-      { id: crypto.randomUUID(), user_id: userId, name: 'Work', color: '#6366f1', created_at: now },
-      { id: crypto.randomUUID(), user_id: userId, name: 'Personal', color: '#10b981', created_at: now },
-      { id: crypto.randomUUID(), user_id: userId, name: 'Errands', color: '#f59e0b', created_at: now },
-    ];
-    await offlineDb.task_categories.bulkPut(defaults);
-    return defaults;
-  }
   return cached.sort((a, b) => a.name.localeCompare(b.name));
 }
 

@@ -1,8 +1,16 @@
 import { Calendar, CheckCircle2, History, Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { createGoal, deleteGoal, listGoals, updateGoal } from '../../services/goalService';
-import type { Goal, GoalStatus } from '../../types/domain';
+import { CategoryField } from '../../components/ui/CategoryField';
+import {
+  createGoal,
+  createGoalCategory,
+  deleteGoal,
+  listGoalCategories,
+  listGoals,
+  updateGoal,
+} from '../../services/goalService';
+import type { Category, Goal, GoalStatus } from '../../types/domain';
 import { daysBetween, formatReadableDate, toLocalDateString } from '../../utils/dates';
 
 export function GoalsPage() {
@@ -10,6 +18,7 @@ export function GoalsPage() {
   const today = toLocalDateString();
 
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -21,12 +30,15 @@ export function GoalsPage() {
   const [status, setStatus] = useState<GoalStatus>('Not Started');
   const [progress, setProgress] = useState(0);
   const [targetDate, setTargetDate] = useState('');
+  const [categoryId, setCategoryId] = useState('');
 
   const loadData = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     try {
-      setGoals(await listGoals(user.id));
+      const [g, c] = await Promise.all([listGoals(user.id), listGoalCategories(user.id)]);
+      setGoals(g);
+      setCategories(c);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load goals');
     } finally {
@@ -45,6 +57,7 @@ export function GoalsPage() {
     setStatus('Not Started');
     setProgress(0);
     setTargetDate('');
+    setCategoryId('');
     setFormOpen(true);
   };
 
@@ -55,6 +68,7 @@ export function GoalsPage() {
     setStatus(goal.status);
     setProgress(goal.progress_percent);
     setTargetDate(goal.target_date ?? '');
+    setCategoryId(goal.category_id ?? '');
     setFormOpen(true);
   };
 
@@ -69,6 +83,7 @@ export function GoalsPage() {
         status,
         progress_percent: progress,
         target_date: targetDate || null,
+        category_id: categoryId || null,
       };
       if (editingGoal) {
         const res = await updateGoal(user.id, editingGoal, payload);
@@ -109,6 +124,15 @@ export function GoalsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete goal');
     }
+  };
+
+  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  const handleAddCategory = async (name: string) => {
+    if (!user) return;
+    const created = await createGoalCategory(user.id, { name });
+    setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+    setCategoryId(created.id);
   };
 
   const activeCount = useMemo(() => goals.filter((g) => g.status !== 'Completed').length, [goals]);
@@ -213,6 +237,13 @@ export function GoalsPage() {
                 <option value="Completed">Completed</option>
               </select>
             </div>
+            <CategoryField
+              categories={categories}
+              value={categoryId}
+              onChange={setCategoryId}
+              onAddCategory={handleAddCategory}
+              disabled={!isOnline}
+            />
             <div className="sm:col-span-2">
               <label className="mb-1 block text-sm font-medium">Progress ({progress}%)</label>
               <input
@@ -269,6 +300,7 @@ export function GoalsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {displayedGoals.map((goal) => {
+            const cat = goal.category_id ? categoryMap.get(goal.category_id) : undefined;
             const remainingDays = goal.target_date ? daysBetween(today, goal.target_date) : null;
 
             return (
@@ -279,7 +311,14 @@ export function GoalsPage() {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-semibold">{goal.title}</h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-semibold">{goal.title}</h3>
+                        {cat && (
+                          <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                            {cat.name}
+                          </span>
+                        )}
+                      </div>
                       {goal.description && (
                         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                           {goal.description}

@@ -1,6 +1,7 @@
 import { CheckCircle2, Circle, Flame, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { CategoryField } from '../../components/ui/CategoryField';
 import {
   calculateHabitConsistencyRate,
   calculateHabitStreaks,
@@ -8,13 +9,15 @@ import {
 } from '../../services/habitLogic';
 import {
   createHabit,
+  createHabitCategory,
   deleteHabit,
+  listHabitCategories,
   listHabitCompletions,
   listHabits,
   toggleHabitCompletion,
   updateHabit,
 } from '../../services/habitService';
-import type { Habit, HabitCompletion, HabitScheduleType } from '../../types/domain';
+import type { Category, Habit, HabitCompletion, HabitScheduleType } from '../../types/domain';
 import { toLocalDateString } from '../../utils/dates';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -25,12 +28,14 @@ export function HabitsPage() {
 
   const [habits, setHabits] = useState<Habit[]>([]);
   const [completions, setCompletions] = useState<HabitCompletion[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [title, setTitle] = useState('');
+  const [categoryId, setCategoryId] = useState('');
   const [scheduleType, setScheduleType] = useState<HabitScheduleType>('daily');
   const [scheduleDays, setScheduleDays] = useState<number[]>([1, 2, 3, 4, 5]);
 
@@ -38,9 +43,14 @@ export function HabitsPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const [h, hc] = await Promise.all([listHabits(user.id), listHabitCompletions(user.id)]);
+      const [h, hc, cats] = await Promise.all([
+        listHabits(user.id),
+        listHabitCompletions(user.id),
+        listHabitCategories(user.id),
+      ]);
       setHabits(h);
       setCompletions(hc);
+      setCategories(cats);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load habits');
     } finally {
@@ -55,6 +65,7 @@ export function HabitsPage() {
   const openCreateForm = () => {
     setEditingHabit(null);
     setTitle('');
+    setCategoryId('');
     setScheduleType('daily');
     setScheduleDays([1, 2, 3, 4, 5]);
     setFormOpen(true);
@@ -63,6 +74,7 @@ export function HabitsPage() {
   const openEditForm = (habit: Habit) => {
     setEditingHabit(habit);
     setTitle(habit.title);
+    setCategoryId(habit.category_id ?? '');
     setScheduleType(habit.schedule_type);
     setScheduleDays(habit.schedule_days);
     setFormOpen(true);
@@ -75,6 +87,7 @@ export function HabitsPage() {
     try {
       const payload = {
         title,
+        category_id: categoryId || null,
         schedule_type: scheduleType,
         schedule_days: scheduleType === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : scheduleDays,
       };
@@ -119,6 +132,15 @@ export function HabitsPage() {
     setScheduleDays((prev) =>
       prev.includes(dayIndex) ? prev.filter((d) => d !== dayIndex) : [...prev, dayIndex],
     );
+  };
+
+  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  const handleAddCategory = async (name: string) => {
+    if (!user) return;
+    const created = await createHabitCategory(user.id, { name });
+    setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+    setCategoryId(created.id);
   };
 
   const completedTodayIds = useMemo(
@@ -170,6 +192,14 @@ export function HabitsPage() {
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
             />
           </div>
+
+          <CategoryField
+            categories={categories}
+            value={categoryId}
+            onChange={setCategoryId}
+            onAddCategory={handleAddCategory}
+            disabled={!isOnline}
+          />
 
           <div>
             <label className="mb-1 block text-sm font-medium">Schedule</label>
@@ -254,6 +284,7 @@ export function HabitsPage() {
             const scheduledToday = isHabitScheduledOnDate(habit, today);
             const streaks = calculateHabitStreaks(habit, completions, today);
             const consistency30 = calculateHabitConsistencyRate(habit, completions, 30, today);
+            const cat = habit.category_id ? categoryMap.get(habit.category_id) : undefined;
             const recentDates = completions
               .filter((c) => c.habit_id === habit.id)
               .slice(0, 5)
@@ -290,6 +321,11 @@ export function HabitsPage() {
                           {!scheduledToday && (
                             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] dark:bg-slate-800">
                               Rest day
+                            </span>
+                          )}
+                          {cat && (
+                            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                              {cat.name}
                             </span>
                           )}
                         </div>

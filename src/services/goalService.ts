@@ -41,16 +41,6 @@ export async function listGoalCategories(userId: string): Promise<Category[]> {
     }
   }
   const cached = await offlineDb.goal_categories.where('user_id').equals(userId).toArray();
-  if (cached.length === 0 && !isSupabaseConfigured) {
-    const now = new Date().toISOString();
-    const defaults: Category[] = [
-      { id: crypto.randomUUID(), user_id: userId, name: 'Career', color: '#6366f1', created_at: now },
-      { id: crypto.randomUUID(), user_id: userId, name: 'Fitness', color: '#10b981', created_at: now },
-      { id: crypto.randomUUID(), user_id: userId, name: 'Personal Growth', color: '#f43f5e', created_at: now },
-    ];
-    await offlineDb.goal_categories.bulkPut(defaults);
-    return defaults;
-  }
   return cached.sort((a, b) => a.name.localeCompare(b.name));
 }
 
