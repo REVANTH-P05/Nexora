@@ -86,4 +86,22 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
+            return 'vendor-charts';
+          }
+          if (id.includes('node_modules/@supabase')) {
+            return 'vendor-supabase';
+          }
+          if (id.includes('node_modules/dexie') || id.includes('node_modules/zod')) {
+            return 'vendor-offline';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
 });

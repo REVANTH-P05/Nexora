@@ -358,18 +358,40 @@ function AuthCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-6 flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">
-            <Sparkles className="h-5 w-5" />
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 md:grid-cols-2">
+        <div className="hidden flex-col justify-between bg-gradient-to-br from-indigo-600 via-indigo-700 to-indigo-900 p-8 text-white md:flex">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <span className="text-xl font-extrabold tracking-tight">SmartLife</span>
           </div>
-          <div>
-            <h1 className="text-xl font-bold">{title}</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+          <div className="space-y-4">
+            <h2 className="text-2xl font-bold leading-snug">
+              Your personal workspace for tasks, habits, and goals.
+            </h2>
+            <ul className="space-y-2 text-sm text-indigo-100">
+              <li>• Rule-based daily planning &amp; workload insights</li>
+              <li>• Offline-ready PWA with automatic sync</li>
+              <li>• XP rewards, unlocked badges &amp; analytics</li>
+            </ul>
           </div>
+          <p className="text-xs text-indigo-200">100% private personal productivity ecosystem</p>
         </div>
-        {children}
+
+        <div className="p-6 sm:p-8">
+          <div className="mb-6 flex items-center gap-2.5 md:block">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white md:hidden">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold">{title}</h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+            </div>
+          </div>
+          {children}
+        </div>
       </div>
     </div>
   );
