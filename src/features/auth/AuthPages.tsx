@@ -1,11 +1,11 @@
-import { AlertTriangle, Sparkles } from 'lucide-react';
+import { Info, Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
 
 export function LoginPage() {
-  const { user } = useAuth();
+  const { user, enterLocalMode } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -17,6 +17,11 @@ export function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!isSupabaseConfigured) {
+      enterLocalMode();
+      navigate('/dashboard');
+      return;
+    }
     setSubmitting(true);
     try {
       const { error: err } = await supabase.auth.signInWithPassword({
@@ -32,15 +37,39 @@ export function LoginPage() {
     }
   };
 
+  const handleLocalStart = () => {
+    enterLocalMode();
+    navigate('/dashboard');
+  };
+
   return (
     <AuthCard title="Welcome back" subtitle="Sign in to your SmartLife workspace">
+      {!isSupabaseConfigured && (
+        <div className="mb-4 space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">
+          <div className="flex items-start gap-2">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+            <span>
+              <strong>Localhost Mode Ready:</strong> Supabase is not configured in <code>.env</code> yet.
+              You can use the full app right now with local browser storage (IndexedDB).
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleLocalStart}
+            className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          >
+            Continue in Local Mode (No Supabase Required)
+          </button>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <AuthAlert message={error} variant="error" />}
         <div>
           <label className="mb-1 block text-sm font-medium">Email</label>
           <input
             type="email"
-            required
+            required={isSupabaseConfigured}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
@@ -51,7 +80,7 @@ export function LoginPage() {
           <label className="mb-1 block text-sm font-medium">Password</label>
           <input
             type="password"
-            required
+            required={isSupabaseConfigured}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
@@ -65,10 +94,10 @@ export function LoginPage() {
         </div>
         <button
           type="submit"
-          disabled={submitting || !isSupabaseConfigured}
+          disabled={submitting}
           className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
         >
-          {submitting ? 'Signing in...' : 'Sign In'}
+          {submitting ? 'Signing in...' : isSupabaseConfigured ? 'Sign In' : 'Enter Local Workspace'}
         </button>
         <p className="text-center text-sm text-slate-600 dark:text-slate-400">
           Don&apos;t have an account?{' '}
@@ -82,7 +111,8 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
-  const { user } = useAuth();
+  const { user, enterLocalMode } = useAuth();
+  const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -96,6 +126,11 @@ export function RegisterPage() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    if (!isSupabaseConfigured) {
+      enterLocalMode();
+      navigate('/dashboard');
+      return;
+    }
     if (username.trim().length < 2) {
       setError('Username must be at least 2 characters.');
       return;
@@ -126,6 +161,24 @@ export function RegisterPage() {
 
   return (
     <AuthCard title="Create your account" subtitle="Start organizing tasks, habits, and goals">
+      {!isSupabaseConfigured && (
+        <div className="mb-4 space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">
+          <p>
+            Supabase is not configured yet. Click below to use SmartLife immediately in Local Mode.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              enterLocalMode();
+              navigate('/dashboard');
+            }}
+            className="w-full rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-700"
+          >
+            Continue in Local Mode
+          </button>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <AuthAlert message={error} variant="error" />}
         {message && <AuthAlert message={message} variant="success" />}
@@ -133,7 +186,7 @@ export function RegisterPage() {
           <label className="mb-1 block text-sm font-medium">Username</label>
           <input
             type="text"
-            required
+            required={isSupabaseConfigured}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
@@ -144,7 +197,7 @@ export function RegisterPage() {
           <label className="mb-1 block text-sm font-medium">Email</label>
           <input
             type="email"
-            required
+            required={isSupabaseConfigured}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
@@ -155,7 +208,7 @@ export function RegisterPage() {
           <label className="mb-1 block text-sm font-medium">Password</label>
           <input
             type="password"
-            required
+            required={isSupabaseConfigured}
             minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -165,10 +218,10 @@ export function RegisterPage() {
         </div>
         <button
           type="submit"
-          disabled={submitting || !isSupabaseConfigured}
+          disabled={submitting}
           className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
         >
-          {submitting ? 'Creating account...' : 'Create Account'}
+          {submitting ? 'Creating account...' : isSupabaseConfigured ? 'Create Account' : 'Enter Local Mode'}
         </button>
         <p className="text-center text-sm text-slate-600 dark:text-slate-400">
           Already have an account?{' '}
@@ -191,6 +244,10 @@ export function ForgotPasswordPage() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    if (!isSupabaseConfigured) {
+      setError('Password recovery requires Supabase to be configured in .env.');
+      return;
+    }
     setSubmitting(true);
     try {
       const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -223,7 +280,7 @@ export function ForgotPasswordPage() {
         </div>
         <button
           type="submit"
-          disabled={submitting || !isSupabaseConfigured}
+          disabled={submitting}
           className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
         >
           {submitting ? 'Sending...' : 'Send Recovery Link'}
@@ -312,17 +369,6 @@ function AuthCard({
             <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
           </div>
         </div>
-
-        {!isSupabaseConfigured && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Supabase environment variables are not configured yet. Copy <code>.env.example</code> to{' '}
-              <code>.env</code> and add your free Supabase URL &amp; anon key.
-            </span>
-          </div>
-        )}
-
         {children}
       </div>
     </div>

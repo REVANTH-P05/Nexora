@@ -39,6 +39,7 @@ export function AppLayout() {
     profile,
     user,
     isOnline,
+    isLocalMode,
     pendingSyncCount,
     isSyncing,
     syncNotice,
@@ -149,13 +150,15 @@ export function AppLayout() {
 
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                isOnline
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                  : 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'
+                isLocalMode
+                  ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'
+                  : isOnline
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                    : 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'
               }`}
             >
               {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-              {isOnline ? 'Online' : 'Offline'}
+              {isLocalMode ? 'Local Mode' : isOnline ? 'Online' : 'Offline'}
             </span>
           </div>
         </header>

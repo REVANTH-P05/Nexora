@@ -5,6 +5,7 @@ import { habitInputSchema } from '../lib/validation/schemas';
 import type { Category, Habit, HabitCompletion } from '../types/domain';
 import { toLocalDateString } from '../utils/dates';
 import { triggerCelebration } from './gamificationLogic';
+import { awardLocalXp } from './localDemoStore';
 
 function isOnline(): boolean {
   return isSupabaseConfigured && (typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -74,6 +75,21 @@ export async function createHabit(
     schedule_days: input.schedule_days ?? [0, 1, 2, 3, 4, 5, 6],
   });
 
+  if (!isSupabaseConfigured) {
+    const localHabit: Habit = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      title: parsed.title,
+      category_id: parsed.category_id ?? null,
+      schedule_type: parsed.schedule_type,
+      schedule_days: parsed.schedule_days,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    await offlineDb.habits.put(localHabit);
+    return localHabit;
+  }
+
   const { data, error } = await supabase
     .from('habits')
     .insert({
@@ -91,8 +107,10 @@ export async function createHabit(
 }
 
 export async function deleteHabit(userId: string, habitId: string): Promise<void> {
-  const { error } = await supabase.from('habits').delete().eq('id', habitId).eq('user_id', userId);
-  if (error) throw error;
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('habits').delete().eq('id', habitId).eq('user_id', userId);
+    if (error) throw error;
+  }
   await offlineDb.habits.delete(habitId);
   await offlineDb.habit_completions.where('habit_id').equals(habitId).delete();
 }
@@ -109,6 +127,9 @@ export async function toggleHabitCompletion(
 
   if (existing) {
     await offlineDb.habit_completions.delete(existing.id);
+    if (!isSupabaseConfigured) {
+      return { completed: false, offlineQueued: false, newlyUnlockedBadges: [] };
+    }
     if (isOnline()) {
       const { error } = await supabase
         .from('habit_completions')
@@ -154,6 +175,11 @@ export async function toggleHabitCompletion(
       if (newlyUnlockedBadges.length > 0) triggerCelebration();
       return { completed: true, offlineQueued: false, newlyUnlockedBadges };
     }
+  }
+
+  if (!isSupabaseConfigured) {
+    const newlyUnlockedBadges = awardLocalXp('habit_completed', habitId, completionDate);
+    return { completed: true, offlineQueued: false, newlyUnlockedBadges };
   }
 
   await enqueueSyncOperation({

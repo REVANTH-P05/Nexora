@@ -3,6 +3,13 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { clearUserOfflineCache } from '../../lib/offline/db';
 import { flushSyncQueue, getPendingSyncCount } from '../../lib/offline/syncCoordinator';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
+import {
+  getLocalProfile,
+  getLocalSettings,
+  isLocalSessionActive,
+  LOCAL_DEMO_USER_ID,
+  setLocalSessionActive,
+} from '../../services/localDemoStore';
 import { fetchProfile, fetchUserSettings } from '../../services/profileSettingsService';
 import type { Profile, UserSettings } from '../../types/domain';
 
@@ -13,10 +20,12 @@ interface AuthContextValue {
   settings: UserSettings | null;
   loading: boolean;
   isOnline: boolean;
+  isLocalMode: boolean;
   pendingSyncCount: number;
   isSyncing: boolean;
   syncNotice: string | null;
   clearSyncNotice: () => void;
+  enterLocalMode: () => void;
   refreshProfile: () => Promise<void>;
   refreshSettings: () => Promise<void>;
   refreshPendingSync: () => Promise<void>;
@@ -41,6 +50,11 @@ const DEFAULT_SETTINGS: UserSettings = {
   updated_at: '',
 };
 
+const LOCAL_DEMO_USER = {
+  id: LOCAL_DEMO_USER_ID,
+  email: 'local@smartlife.app',
+} as User;
+
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 function applyThemeToDocument(settings: UserSettings | null) {
@@ -56,9 +70,12 @@ function applyThemeToDocument(settings: UserSettings | null) {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [localActive, setLocalActive] = useState<boolean>(() =>
+    !isSupabaseConfigured ? isLocalSessionActive() : false,
+  );
   const [profile, setProfile] = useState<Profile | null>(null);
   const [settings, setSettings] = useState<UserSettings | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isSupabaseConfigured);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine,
   );
@@ -66,10 +83,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
-  const user = session?.user ?? null;
+  const isLocalMode = !isSupabaseConfigured && localActive;
+  const user = isSupabaseConfigured ? (session?.user ?? null) : localActive ? LOCAL_DEMO_USER : null;
 
   const refreshProfile = useCallback(async () => {
-    if (!user || !isSupabaseConfigured || !navigator.onLine) return;
+    if (!user) return;
+    if (!isSupabaseConfigured) {
+      setProfile(getLocalProfile());
+      return;
+    }
+    if (!navigator.onLine) return;
     try {
       const p = await fetchProfile(user.id);
       if (p) setProfile(p);
@@ -79,7 +102,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const refreshSettings = useCallback(async () => {
-    if (!user || !isSupabaseConfigured || !navigator.onLine) return;
+    if (!user) return;
+    if (!isSupabaseConfigured) {
+      const s = getLocalSettings();
+      setSettings(s);
+      applyThemeToDocument(s);
+      return;
+    }
+    if (!navigator.onLine) return;
     try {
       const s = await fetchUserSettings(user.id);
       if (s) {
@@ -92,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const refreshPendingSync = useCallback(async () => {
-    if (!user) {
+    if (!user || !isSupabaseConfigured) {
       setPendingSyncCount(0);
       return;
     }
@@ -124,7 +154,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
-      setLoading(false);
       return;
     }
 
@@ -169,7 +198,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [triggerSync]);
 
+  const enterLocalMode = () => {
+    setLocalSessionActive(true);
+    setLocalActive(true);
+    setProfile(getLocalProfile());
+    setSettings(getLocalSettings());
+  };
+
   const signOut = async () => {
+    if (!isSupabaseConfigured) {
+      setLocalSessionActive(false);
+      setLocalActive(false);
+      setProfile(null);
+      setSettings(null);
+      return;
+    }
     if (user) {
       await clearUserOfflineCache(user.id);
     }
@@ -184,11 +227,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         settings,
         loading,
-        isOnline,
+        isOnline: isLocalMode ? true : isOnline,
+        isLocalMode,
         pendingSyncCount,
         isSyncing,
         syncNotice,
         clearSyncNotice: () => setSyncNotice(null),
+        enterLocalMode,
         refreshProfile,
         refreshSettings,
         refreshPendingSync,

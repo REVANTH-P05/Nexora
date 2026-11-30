@@ -2,7 +2,9 @@ import { offlineDb } from '../lib/offline/db';
 import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
 import { goalInputSchema } from '../lib/validation/schemas';
 import type { Category, Goal } from '../types/domain';
+import { toLocalDateString } from '../utils/dates';
 import { triggerCelebration } from './gamificationLogic';
+import { awardLocalXp } from './localDemoStore';
 
 function isOnline(): boolean {
   return isSupabaseConfigured && (typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -56,6 +58,28 @@ export async function createGoal(
   const status = parsed.status;
   const progress = status === 'Completed' ? 100 : parsed.progress_percent;
   const now = new Date().toISOString();
+
+  if (!isSupabaseConfigured) {
+    const goal: Goal = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      title: parsed.title,
+      description: parsed.description,
+      status,
+      progress_percent: progress,
+      target_date: parsed.target_date ?? null,
+      category_id: parsed.category_id ?? null,
+      completed_at: status === 'Completed' ? now : null,
+      created_at: now,
+      updated_at: now,
+    };
+    await offlineDb.goals.put(goal);
+    const newlyUnlockedBadges =
+      goal.status === 'Completed'
+        ? (triggerCelebration(), awardLocalXp('goal_completed', goal.id, toLocalDateString()))
+        : [];
+    return { goal, newlyUnlockedBadges };
+  }
 
   const { data, error } = await supabase
     .from('goals')
@@ -115,6 +139,25 @@ export async function updateGoal(
   const completedAt =
     parsed.status === 'Completed' ? (existing.completed_at ?? new Date().toISOString()) : null;
 
+  if (!isSupabaseConfigured) {
+    const goal: Goal = {
+      ...existing,
+      title: parsed.title,
+      description: parsed.description,
+      status: parsed.status,
+      progress_percent: progress,
+      target_date: parsed.target_date ?? null,
+      category_id: parsed.category_id ?? null,
+      completed_at: completedAt,
+      updated_at: new Date().toISOString(),
+    };
+    await offlineDb.goals.put(goal);
+    const newlyUnlockedBadges = becameCompleted
+      ? (triggerCelebration(), awardLocalXp('goal_completed', goal.id, toLocalDateString()))
+      : [];
+    return { goal, newlyUnlockedBadges };
+  }
+
   const { data, error } = await supabase
     .from('goals')
     .update({
@@ -150,7 +193,9 @@ export async function updateGoal(
 }
 
 export async function deleteGoal(userId: string, goalId: string): Promise<void> {
-  const { error } = await supabase.from('goals').delete().eq('id', goalId).eq('user_id', userId);
-  if (error) throw error;
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('goals').delete().eq('id', goalId).eq('user_id', userId);
+    if (error) throw error;
+  }
   await offlineDb.goals.delete(goalId);
 }

@@ -1,9 +1,18 @@
-import { clearUserOfflineCache } from '../lib/offline/db';
-import { supabase } from '../lib/supabase/client';
+import { clearUserOfflineCache, offlineDb } from '../lib/offline/db';
+import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
 import { profileUpdateSchema, validateAvatarFile } from '../lib/validation/schemas';
 import type { ActivityLog, Profile, UserBadge, UserSettings } from '../types/domain';
+import {
+  getLocalActivityLogs,
+  getLocalBadges,
+  getLocalProfile,
+  getLocalSettings,
+  saveLocalProfile,
+  saveLocalSettings,
+} from './localDemoStore';
 
 export async function fetchProfile(userId: string): Promise<Profile | null> {
+  if (!isSupabaseConfigured) return getLocalProfile();
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
   if (error) throw error;
   return data as Profile | null;
@@ -11,6 +20,13 @@ export async function fetchProfile(userId: string): Promise<Profile | null> {
 
 export async function updateProfileUsername(userId: string, username: string): Promise<Profile> {
   const parsed = profileUpdateSchema.parse({ username });
+  if (!isSupabaseConfigured) {
+    const p = getLocalProfile();
+    p.username = parsed.username;
+    p.updated_at = new Date().toISOString();
+    saveLocalProfile(p);
+    return p;
+  }
   const { data, error } = await supabase
     .from('profiles')
     .update({ username: parsed.username })
@@ -59,6 +75,7 @@ export async function uploadProfileAvatar(
 }
 
 export async function fetchUserSettings(userId: string): Promise<UserSettings | null> {
+  if (!isSupabaseConfigured) return getLocalSettings();
   const { data, error } = await supabase
     .from('user_settings')
     .select('*')
@@ -72,6 +89,15 @@ export async function updateUserSettings(
   userId: string,
   patch: Partial<Omit<UserSettings, 'user_id' | 'updated_at'>>,
 ): Promise<UserSettings> {
+  if (!isSupabaseConfigured) {
+    const updated: UserSettings = {
+      ...getLocalSettings(),
+      ...patch,
+      updated_at: new Date().toISOString(),
+    };
+    saveLocalSettings(updated);
+    return updated;
+  }
   const { data, error } = await supabase
     .from('user_settings')
     .update(patch)
@@ -83,6 +109,7 @@ export async function updateUserSettings(
 }
 
 export async function fetchUnlockedBadges(userId: string): Promise<UserBadge[]> {
+  if (!isSupabaseConfigured) return getLocalBadges();
   const { data, error } = await supabase
     .from('user_badges')
     .select('*')
@@ -93,6 +120,7 @@ export async function fetchUnlockedBadges(userId: string): Promise<UserBadge[]> 
 }
 
 export async function fetchActivityLogs(userId: string, limit = 30): Promise<ActivityLog[]> {
+  if (!isSupabaseConfigured) return getLocalActivityLogs().slice(0, limit);
   const { data, error } = await supabase
     .from('activity_logs')
     .select('*')
@@ -104,6 +132,26 @@ export async function fetchActivityLogs(userId: string, limit = 30): Promise<Act
 }
 
 export async function exportAllUserData(userId: string) {
+  if (!isSupabaseConfigured) {
+    const [tasks, habits, completions, goals] = await Promise.all([
+      offlineDb.tasks.where('user_id').equals(userId).toArray(),
+      offlineDb.habits.where('user_id').equals(userId).toArray(),
+      offlineDb.habit_completions.where('user_id').equals(userId).toArray(),
+      offlineDb.goals.where('user_id').equals(userId).toArray(),
+    ]);
+    return {
+      exportedAt: new Date().toISOString(),
+      schemaVersion: 1,
+      dateConvention: 'Calendar dates are local YYYY-MM-DD; timestamps are ISO-8601 UTC.',
+      profile: getLocalProfile(),
+      settings: getLocalSettings(),
+      tasks,
+      habits,
+      habit_completions: completions,
+      goals,
+      user_badges: getLocalBadges(),
+    };
+  }
   const [profile, tasks, habits, completions, goals, badges, settings] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
     supabase.from('tasks').select('*').eq('user_id', userId),

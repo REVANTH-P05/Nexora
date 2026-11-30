@@ -3,7 +3,9 @@ import { enqueueSyncOperation } from '../lib/offline/syncCoordinator';
 import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
 import { categoryInputSchema, taskInputSchema } from '../lib/validation/schemas';
 import type { Category, Task } from '../types/domain';
+import { toLocalDateString } from '../utils/dates';
 import { triggerCelebration } from './gamificationLogic';
+import { awardLocalXp } from './localDemoStore';
 
 function isOnline(): boolean {
   return isSupabaseConfigured && (typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -48,6 +50,17 @@ export async function createTaskCategory(
   input: { name: string; color?: string },
 ): Promise<Category> {
   const parsed = categoryInputSchema.parse(input);
+  if (!isSupabaseConfigured) {
+    const localCat: Category = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      name: parsed.name,
+      color: parsed.color,
+      created_at: new Date().toISOString(),
+    };
+    await offlineDb.task_categories.put(localCat);
+    return localCat;
+  }
   const { data, error } = await supabase
     .from('task_categories')
     .insert({ user_id: userId, name: parsed.name, color: parsed.color })
@@ -102,6 +115,14 @@ export async function createTask(
       }
       return { task: data as Task, offlineQueued: false, newlyUnlockedBadges };
     }
+  }
+
+  if (!isSupabaseConfigured) {
+    const newlyUnlockedBadges =
+      newTask.status === 'Completed'
+        ? awardLocalXp('task_completed', id, toLocalDateString())
+        : [];
+    return { task: newTask, offlineQueued: false, newlyUnlockedBadges };
   }
 
   await enqueueSyncOperation({
@@ -181,6 +202,13 @@ export async function updateTask(
     }
   }
 
+  if (!isSupabaseConfigured) {
+    const newlyUnlockedBadges = becameCompleted
+      ? awardLocalXp('task_completed', taskId, toLocalDateString())
+      : [];
+    return { task: updatedTask, offlineQueued: false, newlyUnlockedBadges };
+  }
+
   await enqueueSyncOperation({
     user_id: userId,
     operation: 'task_update',
@@ -193,6 +221,10 @@ export async function updateTask(
 
 export async function deleteTask(userId: string, taskId: string): Promise<{ offlineQueued: boolean }> {
   await offlineDb.tasks.delete(taskId);
+
+  if (!isSupabaseConfigured) {
+    return { offlineQueued: false };
+  }
 
   if (isOnline()) {
     const { error } = await supabase.from('tasks').delete().eq('id', taskId).eq('user_id', userId);
