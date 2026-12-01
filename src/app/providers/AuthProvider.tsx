@@ -52,7 +52,7 @@ const DEFAULT_SETTINGS: UserSettings = {
 
 const LOCAL_DEMO_USER = {
   id: LOCAL_DEMO_USER_ID,
-  email: 'local@smartlife.app',
+  email: 'local@nexora.app',
 } as User;
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);

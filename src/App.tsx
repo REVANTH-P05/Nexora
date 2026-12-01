@@ -13,7 +13,6 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { GamificationPage } from './features/gamification/GamificationPage';
 import { GoalsPage } from './features/goals/GoalsPage';
 import { HabitsPage } from './features/habits/HabitsPage';
-import { PlanningPage } from './features/planning/PlanningPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { TasksPage } from './features/tasks/TasksPage';
@@ -34,7 +33,6 @@ export function App() {
               <Route path="/tasks" element={<TasksPage />} />
               <Route path="/habits" element={<HabitsPage />} />
               <Route path="/goals" element={<GoalsPage />} />
-              <Route path="/planning" element={<PlanningPage />} />
               <Route path="/gamification" element={<GamificationPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/profile" element={<ProfilePage />} />

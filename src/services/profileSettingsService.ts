@@ -3,6 +3,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
 import { profileUpdateSchema, validateAvatarFile } from '../lib/validation/schemas';
 import type { ActivityLog, Profile, UserBadge, UserSettings } from '../types/domain';
 import {
+  LOCAL_DEMO_USER_ID,
   clearLocalDemoStore,
   getLocalActivityLogs,
   getLocalBadges,
@@ -38,8 +39,32 @@ export async function updateProfileUsername(userId: string, username: string): P
   return data as Profile;
 }
 
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to read image file'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function getAvatarPublicUrl(avatarPath: string | null): string | null {
   if (!avatarPath) return null;
+  if (
+    avatarPath.startsWith('data:') ||
+    avatarPath.startsWith('blob:') ||
+    avatarPath.startsWith('http://') ||
+    avatarPath.startsWith('https://')
+  ) {
+    return avatarPath;
+  }
+  if (!isSupabaseConfigured) return null;
   const { data } = supabase.storage.from('avatars').getPublicUrl(avatarPath);
   return data.publicUrl;
 }
@@ -51,6 +76,15 @@ export async function uploadProfileAvatar(
 ): Promise<Profile> {
   const validationError = validateAvatarFile(file);
   if (validationError) throw new Error(validationError);
+
+  if (!isSupabaseConfigured || userId === LOCAL_DEMO_USER_ID) {
+    const dataUrl = await readFileAsDataUrl(file);
+    const p = getLocalProfile();
+    p.avatar_path = dataUrl;
+    p.updated_at = new Date().toISOString();
+    saveLocalProfile(p);
+    return p;
+  }
 
   const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
   const filePath = `${userId}/avatar-${Date.now()}.${ext}`;

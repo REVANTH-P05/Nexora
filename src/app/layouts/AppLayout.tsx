@@ -1,23 +1,20 @@
 import {
   BarChart3,
   CheckSquare,
-  Compass,
   Flame,
   LayoutDashboard,
   LogOut,
   Menu,
   RefreshCw,
   Settings,
-  Sparkles,
   Target,
   Trophy,
   User,
-  Wifi,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import { NexoraLogo } from '../../components/brand/NexoraLogo';
 import { PwaUpdateBanner } from '../../components/feedback/PwaUpdateBanner';
 import { getAvatarPublicUrl } from '../../services/profileSettingsService';
 import { useAuth } from '../providers/AuthProvider';
@@ -27,7 +24,6 @@ const NAV_ITEMS = [
   { to: '/tasks', label: 'Tasks', icon: CheckSquare },
   { to: '/habits', label: 'Habits', icon: Flame },
   { to: '/goals', label: 'Goals', icon: Target },
-  { to: '/planning', label: 'Planner', icon: Compass },
   { to: '/gamification', label: 'Badges & XP', icon: Trophy },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/profile', label: 'Profile', icon: User },
@@ -47,7 +43,6 @@ export function AppLayout() {
     profile,
     user,
     isOnline,
-    isLocalMode,
     pendingSyncCount,
     isSyncing,
     syncNotice,
@@ -66,10 +61,10 @@ export function AppLayout() {
         {/* Brand */}
         <Link to="/dashboard" className="mb-5 flex items-center gap-3 px-2 py-1">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/40">
-            <Sparkles className="h-5 w-5" />
+            <NexoraLogo className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-base font-extrabold tracking-tight text-white">SmartLife</p>
+            <p className="text-base font-extrabold tracking-tight text-white">NEXORA</p>
             <p className="text-[11px] font-medium text-slate-400">Personal Ecosystem</p>
           </div>
         </Link>
@@ -139,15 +134,10 @@ export function AppLayout() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="text-base font-extrabold tracking-tight">SmartLife</span>
+            <span className="text-base font-extrabold tracking-tight">NEXORA</span>
           </div>
 
-          <div className="hidden items-center gap-2 rounded-full border border-slate-200/80 bg-white/75 px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-2xs dark:border-slate-800 dark:bg-slate-900/75 dark:text-slate-300 md:inline-flex">
-            <span className="h-2 w-2 rounded-full bg-indigo-600" />
-            Focus on progress, not perfection.
-          </div>
-
-          <div className="flex items-center gap-2.5">
+          <div className="ml-auto flex items-center gap-2.5">
             {pendingSyncCount > 0 && (
               <button
                 type="button"
@@ -162,19 +152,6 @@ export function AppLayout() {
 
             <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 md:hidden">
               {profile?.xp_total ?? 0} XP
-            </span>
-
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold shadow-2xs ${
-                isLocalMode
-                  ? 'bg-white text-indigo-700 ring-1 ring-indigo-200 dark:bg-slate-900 dark:text-indigo-300 dark:ring-indigo-800'
-                  : isOnline
-                    ? 'bg-white text-emerald-700 ring-1 ring-emerald-200 dark:bg-slate-900 dark:text-emerald-300 dark:ring-emerald-800'
-                    : 'bg-white text-rose-700 ring-1 ring-rose-200 dark:bg-slate-900 dark:text-rose-300 dark:ring-rose-800'
-              }`}
-            >
-              {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-              {isLocalMode ? 'Local Mode' : isOnline ? 'Online' : 'Offline'}
             </span>
           </div>
         </header>
@@ -219,9 +196,9 @@ export function AppLayout() {
             <div className="mb-5 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white">
-                  <Sparkles className="h-4 w-4" />
+                  <NexoraLogo className="h-5 w-5" />
                 </div>
-                <span className="font-bold text-white">SmartLife</span>
+                <span className="font-bold text-white">NEXORA</span>
               </div>
               <button type="button" onClick={() => setMobileMenuOpen(false)} className="text-slate-400">
                 <X className="h-5 w-5" />

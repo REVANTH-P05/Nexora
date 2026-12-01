@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'icons/icon-192.svg', 'icons/icon-512.svg', 'icons/icon-maskable.svg'],
       manifest: {
-        name: 'SmartLife — Personal Productivity Ecosystem',
-        short_name: 'SmartLife',
+        name: 'NEXORA — Personal Productivity Ecosystem',
+        short_name: 'NEXORA',
         description: 'Organize tasks, build daily habits, track goals, and grow your productivity offline and online.',
         theme_color: '#4f46e5',
         background_color: '#0f172a',

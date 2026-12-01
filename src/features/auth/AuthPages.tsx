@@ -1,7 +1,8 @@
-import { Info, Sparkles } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { NexoraLogo } from '../../components/brand/NexoraLogo';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
 
 export function LoginPage() {
@@ -43,7 +44,7 @@ export function LoginPage() {
   };
 
   return (
-    <AuthCard title="Welcome back" subtitle="Sign in to your SmartLife workspace">
+    <AuthCard title="Welcome back" subtitle="Sign in to your NEXORA workspace">
       {!isSupabaseConfigured && (
         <div className="mb-4 space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">
           <div className="flex items-start gap-2">
@@ -164,7 +165,7 @@ export function RegisterPage() {
       {!isSupabaseConfigured && (
         <div className="mb-4 space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">
           <p>
-            Supabase is not configured yet. Click below to use SmartLife immediately in Local Mode.
+            Supabase is not configured yet. Click below to use NEXORA immediately in Local Mode.
           </p>
           <button
             type="button"
@@ -363,16 +364,16 @@ function AuthCard({
         <div className="hidden flex-col justify-between bg-gradient-to-br from-indigo-600 via-indigo-700 to-indigo-900 p-8 text-white md:flex">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
-              <Sparkles className="h-5 w-5" />
+              <NexoraLogo className="h-6 w-6" />
             </div>
-            <span className="text-xl font-extrabold tracking-tight">SmartLife</span>
+            <span className="text-xl font-extrabold tracking-tight">NEXORA</span>
           </div>
           <div className="space-y-4">
             <h2 className="text-2xl font-bold leading-snug">
               Your personal workspace for tasks, habits, and goals.
             </h2>
             <ul className="space-y-2 text-sm text-indigo-100">
-              <li>• Rule-based daily planning &amp; workload insights</li>
+              <li>• Smart task, habit &amp; goal tracking</li>
               <li>• Offline-ready PWA with automatic sync</li>
               <li>• XP rewards, unlocked badges &amp; analytics</li>
             </ul>
@@ -383,7 +384,7 @@ function AuthCard({
         <div className="p-6 sm:p-8">
           <div className="mb-6 flex items-center gap-2.5 md:block">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white md:hidden">
-              <Sparkles className="h-5 w-5" />
+              <NexoraLogo className="h-6 w-6" />
             </div>
             <div>
               <h1 className="text-xl font-bold">{title}</h1>
