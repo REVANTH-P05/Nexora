@@ -5,7 +5,7 @@ import { NexoraLogo } from '../../components/brand/NexoraLogo';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
 
 export function LoginPage() {
-  const { user, enterLocalMode } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,8 +18,7 @@ export function LoginPage() {
     e.preventDefault();
     setError(null);
     if (!isSupabaseConfigured) {
-      enterLocalMode();
-      navigate('/dashboard');
+      setError('Authentication service is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
       return;
     }
     setSubmitting(true);
@@ -45,7 +44,7 @@ export function LoginPage() {
           <label className="mb-1 block text-sm font-medium">Email</label>
           <input
             type="email"
-            required={isSupabaseConfigured}
+            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
@@ -56,7 +55,7 @@ export function LoginPage() {
           <label className="mb-1 block text-sm font-medium">Password</label>
           <input
             type="password"
-            required={isSupabaseConfigured}
+            required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
@@ -87,8 +86,7 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
-  const { user, enterLocalMode } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -103,8 +101,7 @@ export function RegisterPage() {
     setError(null);
     setMessage(null);
     if (!isSupabaseConfigured) {
-      enterLocalMode();
-      navigate('/dashboard');
+      setError('Authentication service is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
       return;
     }
     if (username.trim().length < 2) {
@@ -144,7 +141,7 @@ export function RegisterPage() {
           <label className="mb-1 block text-sm font-medium">Username</label>
           <input
             type="text"
-            required={isSupabaseConfigured}
+            required
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
@@ -155,7 +152,7 @@ export function RegisterPage() {
           <label className="mb-1 block text-sm font-medium">Email</label>
           <input
             type="email"
-            required={isSupabaseConfigured}
+            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
@@ -166,7 +163,7 @@ export function RegisterPage() {
           <label className="mb-1 block text-sm font-medium">Password</label>
           <input
             type="password"
-            required={isSupabaseConfigured}
+            required
             minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
