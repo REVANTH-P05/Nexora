@@ -11,10 +11,15 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
 CREATE TRIGGER trg_profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_tasks_updated_at ON public.tasks;
 CREATE TRIGGER trg_tasks_updated_at BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_habits_updated_at ON public.habits;
 CREATE TRIGGER trg_habits_updated_at BEFORE UPDATE ON public.habits FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_goals_updated_at ON public.goals;
 CREATE TRIGGER trg_goals_updated_at BEFORE UPDATE ON public.goals FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_user_settings_updated_at ON public.user_settings;
 CREATE TRIGGER trg_user_settings_updated_at BEFORE UPDATE ON public.user_settings FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 -- 2. Enable RLS on all user-owned tables
@@ -32,24 +37,39 @@ ALTER TABLE public.activity_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_settings ENABLE ROW LEVEL SECURITY;
 
 -- Profiles policies
+DROP POLICY IF EXISTS "Users select own profile" ON public.profiles;
 CREATE POLICY "Users select own profile" ON public.profiles FOR SELECT USING (auth.uid() = id);
+DROP POLICY IF EXISTS "Users insert own profile" ON public.profiles;
 CREATE POLICY "Users insert own profile" ON public.profiles FOR INSERT WITH CHECK (auth.uid() = id);
+DROP POLICY IF EXISTS "Users update own profile" ON public.profiles;
 CREATE POLICY "Users update own profile" ON public.profiles FOR UPDATE USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
+DROP POLICY IF EXISTS "Users delete own profile" ON public.profiles;
 CREATE POLICY "Users delete own profile" ON public.profiles FOR DELETE USING (auth.uid() = id);
 
 -- Helper macro pattern for user_id tables
+DROP POLICY IF EXISTS "Users manage own task_categories" ON public.task_categories;
 CREATE POLICY "Users manage own task_categories" ON public.task_categories FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users manage own habit_categories" ON public.habit_categories;
 CREATE POLICY "Users manage own habit_categories" ON public.habit_categories FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users manage own goal_categories" ON public.goal_categories;
 CREATE POLICY "Users manage own goal_categories" ON public.goal_categories FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users manage own tasks" ON public.tasks;
 CREATE POLICY "Users manage own tasks" ON public.tasks FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users manage own habits" ON public.habits;
 CREATE POLICY "Users manage own habits" ON public.habits FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users manage own habit_completions" ON public.habit_completions;
 CREATE POLICY "Users manage own habit_completions" ON public.habit_completions FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users manage own goals" ON public.goals;
 CREATE POLICY "Users manage own goals" ON public.goals FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users manage own activity_logs" ON public.activity_logs;
 CREATE POLICY "Users manage own activity_logs" ON public.activity_logs FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users manage own user_settings" ON public.user_settings;
 CREATE POLICY "Users manage own user_settings" ON public.user_settings FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 -- XP Transactions & User Badges: read-only for client; writes via trusted RPC only
+DROP POLICY IF EXISTS "Users select own xp_transactions" ON public.xp_transactions;
 CREATE POLICY "Users select own xp_transactions" ON public.xp_transactions FOR SELECT USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users select own user_badges" ON public.user_badges;
 CREATE POLICY "Users select own user_badges" ON public.user_badges FOR SELECT USING (auth.uid() = user_id);
 
 -- 3. New User Initialization Trigger
@@ -216,9 +236,11 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 VALUES ('avatars', 'avatars', true, 2097152, ARRAY['image/jpeg', 'image/png', 'image/webp'])
 ON CONFLICT (id) DO NOTHING;
 
+DROP POLICY IF EXISTS "Avatar public read" ON storage.objects;
 CREATE POLICY "Avatar public read" ON storage.objects
   FOR SELECT USING (bucket_id = 'avatars');
 
+DROP POLICY IF EXISTS "Users upload own avatar" ON storage.objects;
 CREATE POLICY "Users upload own avatar" ON storage.objects
   FOR INSERT WITH CHECK (
     bucket_id = 'avatars'
@@ -226,12 +248,14 @@ CREATE POLICY "Users upload own avatar" ON storage.objects
     AND (storage.foldername(name))[1] = auth.uid()::text
   );
 
+DROP POLICY IF EXISTS "Users update own avatar" ON storage.objects;
 CREATE POLICY "Users update own avatar" ON storage.objects
   FOR UPDATE USING (
     bucket_id = 'avatars'
     AND (storage.foldername(name))[1] = auth.uid()::text
   );
 
+DROP POLICY IF EXISTS "Users delete own avatar" ON storage.objects;
 CREATE POLICY "Users delete own avatar" ON storage.objects
   FOR DELETE USING (
     bucket_id = 'avatars'
