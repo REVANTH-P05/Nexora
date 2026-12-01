@@ -51,6 +51,17 @@ export const profileUpdateSchema = z.object({
   username: trimmedNonEmpty(2, 50, 'Username'),
 });
 
+export const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Please enter a valid email address'),
+  password: z.string().min(1, 'Password is required'),
+});
+
+export const registerSchema = z.object({
+  username: trimmedNonEmpty(2, 50, 'Username'),
+  email: z.string().trim().toLowerCase().email('Please enter a valid email address'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+});
+
 export const categoryInputSchema = z.object({
   name: trimmedNonEmpty(1, 40, 'Category name'),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Invalid hex color').default('#6366f1'),

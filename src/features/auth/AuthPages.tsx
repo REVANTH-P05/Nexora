@@ -1,33 +1,102 @@
-import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../app/providers/AuthProvider';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { isUserEmailVerified, useAuth } from '../../app/providers/AuthProvider';
 import { NexoraLogo } from '../../components/brand/NexoraLogo';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
+import { loginSchema, registerSchema } from '../../lib/validation/schemas';
+
+const getEmailRedirectUrl = () => `${window.location.origin}/login?verified=1`;
+
+async function resendSignupVerification(rawEmail: string): Promise<string> {
+  const parsed = loginSchema.shape.email.safeParse(rawEmail);
+  if (!parsed.success) {
+    throw new Error('Enter your registered email address first.');
+  }
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: parsed.data,
+    options: {
+      emailRedirectTo: getEmailRedirectUrl(),
+    },
+  });
+  if (error) throw error;
+  return parsed.data;
+}
 
 export function LoginPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [message, setMessage] = useState<string | null>(() =>
+    searchParams.get('verified') === '1'
+      ? 'Email verified! You can now sign in with your registered email and password.'
+      : null,
+  );
   const [error, setError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resending, setResending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const authError =
+      searchParams.get('error_description') ?? hashParams.get('error_description');
+    if (authError) {
+      setError(authError);
+    }
+  }, [searchParams]);
 
   if (user) return <Navigate to="/dashboard" replace />;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setMessage(null);
+    setNeedsVerification(false);
+
     if (!isSupabaseConfigured) {
       setError('Authentication service is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
       return;
     }
+
+    const parsed = loginSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Please enter a valid email and password.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const { error: err } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const { data, error: err } = await supabase.auth.signInWithPassword({
+        email: parsed.data.email,
+        password: parsed.data.password,
       });
-      if (err) throw err;
+      if (err) {
+        const msg = err.message.toLowerCase();
+        if (msg.includes('email not confirmed')) {
+          setNeedsVerification(true);
+          throw new Error(
+            'Your email address is not verified yet. Please click the verification link sent to your inbox before signing in.',
+          );
+        }
+        if (msg.includes('invalid login credentials')) {
+          throw new Error(
+            'Invalid email or password. Unregistered or unauthorized accounts cannot sign in.',
+          );
+        }
+        throw err;
+      }
+
+      if (!data.user || !isUserEmailVerified(data.user)) {
+        await supabase.auth.signOut();
+        setNeedsVerification(true);
+        throw new Error(
+          'Your email address is not verified yet. Please verify your email before signing in.',
+        );
+      }
+
       navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in');
@@ -36,10 +105,35 @@ export function LoginPage() {
     }
   };
 
+  const handleResendVerification = async () => {
+    setResending(true);
+    setError(null);
+    try {
+      const sentEmail = await resendSignupVerification(email);
+      setMessage(`Verification email resent to ${sentEmail}. Please check your inbox.`);
+      setNeedsVerification(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to resend verification email');
+    } finally {
+      setResending(false);
+    }
+  };
+
   return (
     <AuthCard title="Welcome back" subtitle="Sign in to your NEXORA workspace">
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <AuthAlert message={error} variant="error" />}
+        {message && <AuthAlert message={message} variant="success" />}
+        {needsVerification && (
+          <button
+            type="button"
+            onClick={handleResendVerification}
+            disabled={resending}
+            className="w-full rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
+          >
+            {resending ? 'Sending verification email...' : 'Resend verification email'}
+          </button>
+        )}
         <div>
           <label className="mb-1 block text-sm font-medium">Email</label>
           <input
@@ -92,6 +186,8 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [canResend, setCanResend] = useState(false);
+  const [resending, setResending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   if (user) return <Navigate to="/dashboard" replace />;
@@ -100,35 +196,69 @@ export function RegisterPage() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    setCanResend(false);
+
     if (!isSupabaseConfigured) {
       setError('Authentication service is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
       return;
     }
-    if (username.trim().length < 2) {
-      setError('Username must be at least 2 characters.');
-      return;
-    }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+
+    const parsed = registerSchema.safeParse({ username, email, password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Please check your registration details.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const { error: err } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
+      const { data, error: err } = await supabase.auth.signUp({
+        email: parsed.data.email,
+        password: parsed.data.password,
         options: {
-          data: { username: username.trim() },
-          emailRedirectTo: `${window.location.origin}/dashboard`,
+          data: { username: parsed.data.username },
+          emailRedirectTo: getEmailRedirectUrl(),
         },
       });
       if (err) throw err;
-      setMessage('Account created! Check your email to verify your address, or sign in if email confirmation is disabled.');
+
+      // Supabase returns empty identities when an account with this email already exists
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setError('An account with this email already exists. Please sign in or reset your password.');
+        return;
+      }
+
+      // Never auto-login right after sign-up; require verification first
+      if (data.session) {
+        await supabase.auth.signOut();
+        if (isUserEmailVerified(data.user)) {
+          setError(
+            'Account created, but email confirmation is disabled in Supabase Auth settings so no verification email was sent. Enable "Confirm email" in Supabase Dashboard (Authentication -> Providers -> Email), then sign in.',
+          );
+          return;
+        }
+      }
+
+      setCanResend(true);
+      setMessage(
+        `Account created! A verification email has been sent to ${parsed.data.email}. Click the verification link in your inbox before your first sign-in.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to register');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setResending(true);
+    setError(null);
+    try {
+      const sentEmail = await resendSignupVerification(email);
+      setMessage(`Verification email resent to ${sentEmail}. Please check your inbox.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to resend verification email');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -137,6 +267,16 @@ export function RegisterPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <AuthAlert message={error} variant="error" />}
         {message && <AuthAlert message={message} variant="success" />}
+        {canResend && (
+          <button
+            type="button"
+            onClick={handleResendVerification}
+            disabled={resending}
+            className="w-full rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
+          >
+            {resending ? 'Sending verification email...' : 'Resend verification email'}
+          </button>
+        )}
         <div>
           <label className="mb-1 block text-sm font-medium">Username</label>
           <input
@@ -259,12 +399,20 @@ export function ResetPasswordPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!isSupabaseConfigured) {
+      setError('Authentication service is not configured.');
+      return;
+    }
     if (password.length < 6) {
       setError('Password must be at least 6 characters.');
       return;
     }
     setSubmitting(true);
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        throw new Error('Recovery session is missing or expired. Please request a new password reset link.');
+      }
       const { error: err } = await supabase.auth.updateUser({ password });
       if (err) throw err;
       navigate('/dashboard');

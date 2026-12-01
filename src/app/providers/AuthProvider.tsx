@@ -1,15 +1,8 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { clearUserOfflineCache, offlineDb } from '../../lib/offline/db';
+import { clearUserOfflineCache } from '../../lib/offline/db';
 import { flushSyncQueue, getPendingSyncCount } from '../../lib/offline/syncCoordinator';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
-import {
-  getLocalProfile,
-  getLocalSettings,
-  isLocalSessionActive,
-  LOCAL_DEMO_USER_ID,
-  setLocalSessionActive,
-} from '../../services/localDemoStore';
 import { fetchProfile, fetchUserSettings } from '../../services/profileSettingsService';
 import type { Profile, UserSettings } from '../../types/domain';
 
@@ -20,17 +13,20 @@ interface AuthContextValue {
   settings: UserSettings | null;
   loading: boolean;
   isOnline: boolean;
-  isLocalMode: boolean;
   pendingSyncCount: number;
   isSyncing: boolean;
   syncNotice: string | null;
   clearSyncNotice: () => void;
-  enterLocalMode: () => void;
   refreshProfile: () => Promise<void>;
   refreshSettings: () => Promise<void>;
   refreshPendingSync: () => Promise<void>;
   triggerSync: () => Promise<void>;
   signOut: () => Promise<void>;
+}
+
+/** Returns true only when the Supabase user has a confirmed/verified email address. */
+export function isUserEmailVerified(user: User | null | undefined): boolean {
+  return Boolean(user && (user.email_confirmed_at || user.confirmed_at));
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -50,11 +46,6 @@ const DEFAULT_SETTINGS: UserSettings = {
   updated_at: '',
 };
 
-const LOCAL_DEMO_USER = {
-  id: LOCAL_DEMO_USER_ID,
-  email: 'local@nexora.app',
-} as User;
-
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 function applyThemeToDocument(settings: UserSettings | null) {
@@ -70,9 +61,6 @@ function applyThemeToDocument(settings: UserSettings | null) {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [localActive, setLocalActive] = useState<boolean>(() =>
-    !isSupabaseConfigured ? isLocalSessionActive() : false,
-  );
   const [profile, setProfile] = useState<Profile | null>(null);
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
@@ -83,15 +71,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
-  const isLocalMode = !isSupabaseConfigured && localActive;
-  const user = isSupabaseConfigured ? (session?.user ?? null) : localActive ? LOCAL_DEMO_USER : null;
+  const user =
+    isSupabaseConfigured && session?.user && isUserEmailVerified(session.user)
+      ? session.user
+      : null;
 
   const refreshProfile = useCallback(async () => {
-    if (!user) return;
-    if (!isSupabaseConfigured) {
-      setProfile(getLocalProfile());
-      return;
-    }
+    if (!user || !isSupabaseConfigured) return;
     if (!navigator.onLine) return;
     try {
       const p = await fetchProfile(user.id);
@@ -102,13 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const refreshSettings = useCallback(async () => {
-    if (!user) return;
-    if (!isSupabaseConfigured) {
-      const s = getLocalSettings();
-      setSettings(s);
-      applyThemeToDocument(s);
-      return;
-    }
+    if (!user || !isSupabaseConfigured) return;
     if (!navigator.onLine) return;
     try {
       const s = await fetchUserSettings(user.id);
@@ -153,34 +133,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [settings]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured && typeof localStorage !== 'undefined') {
-      if (!localStorage.getItem('smartlife_cats_reset_v1')) {
-        void Promise.all([
-          offlineDb.task_categories.clear(),
-          offlineDb.habit_categories.clear(),
-          offlineDb.goal_categories.clear(),
-        ]).then(() => {
-          localStorage.setItem('smartlife_cats_reset_v1', '1');
-        });
-      }
-      return;
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('smartlife_local_session');
     }
+
     if (!isSupabaseConfigured) {
+      setLoading(false);
       return;
     }
 
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const applySession = (nextSession: Session | null) => {
+      if (nextSession && !isUserEmailVerified(nextSession.user)) {
+        // Reject unverified sessions so unconfirmed accounts cannot access the app
+        setSession(null);
+        setProfile(null);
+        setSettings(null);
+        setPendingSyncCount(0);
+        void supabase.auth.signOut();
+        return;
+      }
       setSession(nextSession);
       if (!nextSession) {
         setProfile(null);
         setSettings(null);
         setPendingSyncCount(0);
       }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      applySession(data.session);
+      setLoading(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      applySession(nextSession);
     });
 
     return () => {
@@ -210,17 +196,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [triggerSync]);
 
-  const enterLocalMode = () => {
-    setLocalSessionActive(true);
-    setLocalActive(true);
-    setProfile(getLocalProfile());
-    setSettings(getLocalSettings());
-  };
-
   const signOut = async () => {
     if (!isSupabaseConfigured) {
-      setLocalSessionActive(false);
-      setLocalActive(false);
+      setSession(null);
       setProfile(null);
       setSettings(null);
       return;
@@ -239,13 +217,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         settings,
         loading,
-        isOnline: isLocalMode ? true : isOnline,
-        isLocalMode,
+        isOnline,
         pendingSyncCount,
         isSyncing,
         syncNotice,
         clearSyncNotice: () => setSyncNotice(null),
-        enterLocalMode,
         refreshProfile,
         refreshSettings,
         refreshPendingSync,

@@ -8,7 +8,7 @@ import {
 } from '../../services/profileSettingsService';
 
 export function ProfilePage() {
-  const { user, profile, refreshProfile, isOnline, isLocalMode } = useAuth();
+  const { user, profile, refreshProfile, isOnline } = useAuth();
   const [username, setUsername] = useState(profile?.username ?? '');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -96,7 +96,7 @@ export function ProfilePage() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={handleAvatarChange}
-                disabled={(!isOnline && !isLocalMode) || uploading}
+                disabled={!isOnline || uploading}
                 className="hidden"
               />
             </label>
