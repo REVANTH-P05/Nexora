@@ -1,4 +1,3 @@
-import { Info } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -38,32 +37,8 @@ export function LoginPage() {
     }
   };
 
-  const handleLocalStart = () => {
-    enterLocalMode();
-    navigate('/dashboard');
-  };
-
   return (
     <AuthCard title="Welcome back" subtitle="Sign in to your NEXORA workspace">
-      {!isSupabaseConfigured && (
-        <div className="mb-4 space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">
-          <div className="flex items-start gap-2">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
-            <span>
-              <strong>Localhost Mode Ready:</strong> Supabase is not configured in <code>.env</code> yet.
-              You can use the full app right now with local browser storage (IndexedDB).
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleLocalStart}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-          >
-            Continue in Local Mode (No Supabase Required)
-          </button>
-        </div>
-      )}
-
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <AuthAlert message={error} variant="error" />}
         <div>
@@ -98,7 +73,7 @@ export function LoginPage() {
           disabled={submitting}
           className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
         >
-          {submitting ? 'Signing in...' : isSupabaseConfigured ? 'Sign In' : 'Enter Local Workspace'}
+          {submitting ? 'Signing in...' : 'Sign In'}
         </button>
         <p className="text-center text-sm text-slate-600 dark:text-slate-400">
           Don&apos;t have an account?{' '}
@@ -162,24 +137,6 @@ export function RegisterPage() {
 
   return (
     <AuthCard title="Create your account" subtitle="Start organizing tasks, habits, and goals">
-      {!isSupabaseConfigured && (
-        <div className="mb-4 space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">
-          <p>
-            Supabase is not configured yet. Click below to use NEXORA immediately in Local Mode.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              enterLocalMode();
-              navigate('/dashboard');
-            }}
-            className="w-full rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-700"
-          >
-            Continue in Local Mode
-          </button>
-        </div>
-      )}
-
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <AuthAlert message={error} variant="error" />}
         {message && <AuthAlert message={message} variant="success" />}
@@ -222,7 +179,7 @@ export function RegisterPage() {
           disabled={submitting}
           className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
         >
-          {submitting ? 'Creating account...' : isSupabaseConfigured ? 'Create Account' : 'Enter Local Mode'}
+          {submitting ? 'Creating account...' : 'Create Account'}
         </button>
         <p className="text-center text-sm text-slate-600 dark:text-slate-400">
           Already have an account?{' '}
